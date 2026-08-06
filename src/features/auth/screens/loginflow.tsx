@@ -17,20 +17,29 @@ const LoginFlow = () => {
     setLoading(true);
     try {
       const response = await authApi.login(payload);
+      console.log("[LoginFlow] login response:", response);
 
-      if (response.success && response.data) {
-        const { token, user } = response.data;
+      const loginResponseData = (response as any).data ?? response;
+      const token = loginResponseData?.token;
+      const user = loginResponseData?.user;
 
+      if (response.success && token && user) {
         await AsyncStorage.setItem("userToken", token);
         await AsyncStorage.setItem("userData", JSON.stringify(user));
 
         const needsRoleSelection = !user?.role || user.role === "UNASSIGNED";
         if (needsRoleSelection) {
+          console.log("[LoginFlow] routing to choose-role");
           router.replace("/choose-role");
         } else {
+          console.log("[LoginFlow] routing to tabs");
           router.replace("/(tabs)");
         }
       } else {
+        console.log(
+          "[LoginFlow] login failed due missing token/user",
+          response,
+        );
         Alert.alert("Login Failed", response.message || "Invalid credentials.");
       }
     } catch (error: any) {
