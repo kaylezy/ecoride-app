@@ -21,19 +21,7 @@ const SignupFlow = () => {
         />
       </View>
 
-      <SignupForm
-        onSignup={(phone) => {
-          const digits = phone.replace(/\D/g, "");
-          const normalized = digits.startsWith("234")
-            ? digits
-            : digits.startsWith("0")
-              ? digits.slice(1)
-              : digits;
-          const fullPhone = normalized ? `+234${normalized}` : "+234";
-          router.push(`/verification?phone=${encodeURIComponent(fullPhone)}`);
-        }}
-        onLogin={() => router.push("/login")}
-      />
+      <SignupForm onLogin={() => router.push("/login")} />
     </View>
   );
 };

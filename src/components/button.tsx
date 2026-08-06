@@ -5,6 +5,7 @@ type CustomButtonProps = {
   textColor?: string;
   style?: object;
   onPress: () => void;
+  disabled?: boolean;
 };
 
 const CustomButton = ({
@@ -12,9 +13,14 @@ const CustomButton = ({
   textColor,
   style,
   onPress,
+  disabled = false,
 }: CustomButtonProps) => {
   return (
-    <TouchableOpacity onPress={onPress} style={[styles.container, style]}>
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={disabled}
+      style={[styles.container, style, disabled && styles.disabled]}
+    >
       <Text style={[styles.text, { color: textColor ? textColor : "white" }]}>
         {text}
       </Text>
@@ -30,6 +36,9 @@ const styles = StyleSheet.create({
     borderRadius: 50,
     justifyContent: "center",
     padding: 10,
+  },
+  disabled: {
+    opacity: 0.65,
   },
   text: {
     textAlign: "center",

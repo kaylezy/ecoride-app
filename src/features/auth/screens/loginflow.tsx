@@ -1,9 +1,49 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
-import { Image, StyleSheet, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Alert, Image, StyleSheet, Text, View } from "react-native";
+import { authApi } from "../api/apiClient";
 import LoginForm from "../components/loginform";
 
 const LoginFlow = () => {
   const router = useRouter();
+  const [loading, setLoading] = useState(false);
+
+  const handleLogin = async (payload: {
+    email?: string;
+    phone?: string;
+    password: string;
+  }) => {
+    setLoading(true);
+    try {
+      const response = await authApi.login(payload);
+
+      if (response.success && response.data) {
+        const { token, user } = response.data;
+
+        await AsyncStorage.setItem("userToken", token);
+        await AsyncStorage.setItem("userData", JSON.stringify(user));
+
+        const needsRoleSelection = !user?.role || user.role === "UNASSIGNED";
+        if (needsRoleSelection) {
+          router.replace("/choose-role");
+        } else {
+          router.replace("/(tabs)");
+        }
+      } else {
+        Alert.alert("Login Failed", response.message || "Invalid credentials.");
+      }
+    } catch (error: any) {
+      console.error("[LoginFlow] Login request failed:", error);
+      const errorMessage =
+        error.response?.data?.message ||
+        error.message ||
+        "Login failed. Please check your credentials and try again.";
+      Alert.alert("Login Error", errorMessage);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -11,7 +51,9 @@ const LoginFlow = () => {
         <View>
           <Text style={styles.welcome}>Welcome</Text>
           <Text style={styles.welcomeAccent}>Back!</Text>
-          <Text style={styles.subtitle}>Login and continue {'\n'} your journey.</Text>
+          <Text style={styles.subtitle}>
+            Login and continue {"\n"} your journey.
+          </Text>
         </View>
         <Image
           source={require("../../../../assets/images/login-img.png")}
@@ -20,9 +62,10 @@ const LoginFlow = () => {
       </View>
 
       <LoginForm
-        onLogin={() => router.push("./")}
-        onForgotPassword={() => router.push("/forgot-password")}
-        onSignup={() => router.push("/signup")}
+        onLogin={handleLogin}
+        onForgotPassword={() => router.push("/forgot-password" as any)}
+        onSignup={() => router.push("/signup" as any)}
+        loading={loading}
       />
     </View>
   );
@@ -61,7 +104,7 @@ const styles = StyleSheet.create({
     width: 239,
     height: 159,
     resizeMode: "contain",
-},
+  },
 });
 
 export default LoginFlow;

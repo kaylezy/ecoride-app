@@ -13,6 +13,7 @@ type TextInputFieldProps = TextInputProps & {
   prefix?: ReactNode;
   suffix?: ReactNode;
   containerStyle?: ViewStyle;
+  inputRowStyle?: ViewStyle;
 };
 
 const TextInputField = ({
@@ -20,13 +21,14 @@ const TextInputField = ({
   prefix,
   suffix,
   containerStyle,
+  inputRowStyle,
   style,
   ...props
 }: TextInputFieldProps) => {
   return (
     <View style={[styles.container, containerStyle]}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
-      <View style={styles.inputRow}>
+      <View style={[styles.inputRow, inputRowStyle]}>
         {prefix ? <View style={styles.prefix}>{prefix}</View> : null}
         <TextInput
           style={[styles.input, style]}

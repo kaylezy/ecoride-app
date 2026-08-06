@@ -1,7 +1,9 @@
 import Feather from "@expo/vector-icons/Feather";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useState } from "react";
+import { useRouter } from "expo-router";
+import React, { useState } from "react";
 import {
+  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -11,33 +13,100 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+
 import CustomButton from "../../../components/button";
 import TextInputField from "../../../components/textinput";
+import { authApi } from "../api/apiClient";
 
 type SignupFormProps = {
-  onSignup: (phone: string) => void;
   onLogin: () => void;
 };
 
-const SignupForm = ({ onSignup, onLogin }: SignupFormProps) => {
+const SignupForm = ({ onLogin }: SignupFormProps) => {
+  const router = useRouter();
+
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+
   const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  // Form Submission Handler
+  const handleSignUp = async () => {
+    // 1. Basic Frontend Validations
+    if (!firstName || !lastName || !email || !phone || !password) {
+      Alert.alert("Error", "Please fill in all required fields.");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      Alert.alert("Error", "Passwords do not match.");
+      return;
+    }
+
+    // 2. Format phone number to national standard (e.g., 08012345678)[cite: 1]
+    const formattedPhone = phone.startsWith("0") ? phone : `0${phone.trim()}`;
+
+    setLoading(true);
+
+    try {
+      // 3. Call Backend Register API[cite: 1]
+      const response = await authApi.register({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email: email.trim().toLowerCase(),
+        phoneNumber: formattedPhone,
+        password: password,
+      });
+
+      if (response.success) {
+        Alert.alert("Success", response.message || "Registration successful!");
+
+        router.push({
+          pathname: "/email-verification",
+          params: { email: email.trim().toLowerCase() },
+        });
+        return;
+      }
+
+      Alert.alert(
+        "Registration Error",
+        response.message || "Registration failed.",
+      );
+    } catch (error: any) {
+      // Log the full error to the console for debugging
+      console.error("[SignupForm] Registration request failed:", error);
+
+      let errorMessage = error.response?.data?.message || error.message;
+      if (error.response?.status === 409) {
+        errorMessage =
+          "An account with that email or phone number already exists. Please login instead.";
+      }
+      if (!errorMessage) {
+        errorMessage =
+          "Registration failed. Please check your network connection and try again.";
+      }
+      Alert.alert("Registration Error", errorMessage);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <View>
+      <View style={{ flex: 1 }}>
         <ScrollView
           style={styles.form}
           contentContainerStyle={styles.formContent}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
           <TextInputField
             label="First name"
@@ -64,7 +133,7 @@ const SignupForm = ({ onSignup, onLogin }: SignupFormProps) => {
 
           <TextInputField
             label="Phone number"
-            placeholder="801  234     5678"
+            placeholder="801 234 5678"
             value={phone}
             keyboardType="phone-pad"
             onChangeText={setPhone}
@@ -126,14 +195,14 @@ const SignupForm = ({ onSignup, onLogin }: SignupFormProps) => {
             }
           />
         </ScrollView>
-        <View
-          style={{
-            marginTop: -100,
-            backgroundColor: "white",
-            paddingVertical: 10,
-          }}
-        >
-          <CustomButton text="Sign Up" onPress={() => onSignup(phone)} />
+
+        {/* Bottom Button Container */}
+        <View style={styles.bottomContainer}>
+          <CustomButton
+            text={loading ? "Registering..." : "Sign Up"}
+            onPress={handleSignUp}
+            // disabled={loading}
+          />
           <View style={styles.loginRow}>
             <Text style={styles.noAccountText}>Already have an account?</Text>
             <TouchableOpacity onPress={onLogin}>
@@ -165,7 +234,11 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   divider: { width: 1, height: 24, backgroundColor: "#D1D5DB", marginRight: 8 },
-  eyeText: { fontFamily: "medium", color: "#111827", fontSize: 14 },
+  eyeText: { color: "#111827", fontSize: 14 },
+  bottomContainer: {
+    backgroundColor: "white",
+    paddingVertical: 10,
+  },
   loginRow: {
     marginTop: 18,
     flexDirection: "row",
@@ -173,15 +246,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   noAccountText: {
-    fontFamily: "regular",
     color: "#111827",
     marginRight: 6,
     fontSize: 16,
   },
   loginText: {
-    fontFamily: "medium",
     color: "#34A853",
     fontSize: 16,
+    fontWeight: "600",
   },
 });
 

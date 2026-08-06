@@ -1,8 +1,11 @@
+import { useRouter } from "expo-router";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import CustomButton from "../../components/button";
 
 export default function VerificationComplete() {
+  const router = useRouter();
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.heroContainer}>
@@ -12,12 +15,8 @@ export default function VerificationComplete() {
         />
       </View>
       <Text style={styles.title}>Verification Complete</Text>
-      {/* <Text style={styles.subtitle}>
-        Your phone number has been verified successfully. You can now continue
-        to your account.
-      </Text> */}
       <View style={styles.buttonRow}>
-        <CustomButton text="Continue" onPress={() => {}} />
+        <CustomButton text="Continue" onPress={() => router.push("/login")} />
       </View>
     </SafeAreaView>
   );
