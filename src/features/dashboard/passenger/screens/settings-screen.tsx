@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -26,9 +27,10 @@ const SettingsScreen = () => {
       "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=400&auto=format&fit=crop",
   };
 
-  const handleLogout = () => {
-    // Perform logout flow
-    router.replace("/(auth)/login" as any);
+  const handleLogout = async () => {
+    await AsyncStorage.removeItem("userToken");
+    await AsyncStorage.removeItem("userData");
+    router.replace("/login");
   };
 
   return (
@@ -123,7 +125,7 @@ const SettingsScreen = () => {
       </ScrollView>
     </SafeAreaView>
   );
-}
+};
 
 const styles = StyleSheet.create({
   safeArea: {
@@ -184,6 +186,5 @@ const styles = StyleSheet.create({
     color: "#EF4444",
   },
 });
-
 
 export default SettingsScreen;

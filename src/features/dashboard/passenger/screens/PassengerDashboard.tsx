@@ -150,7 +150,7 @@ export default function PassengerDashboard() {
         <Text style={styles.sectionTitle}>Quick Action</Text>
         <View style={styles.quickActionRow}>
           <TouchableOpacity
-            onPress={() => router.push("/ride" as any)}
+            onPress={() => router.push("/(passenger-tabs)/ride" as any)}
             style={styles.quickActionCard}
           >
             <Image

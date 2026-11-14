@@ -38,7 +38,7 @@ const OnboardingScreen3 = ({ onNext, onSkip }: OnboardingScreenProps) => {
         </View>
 
         <CustomButton text="Get Started" onPress={() => {
-            router.push('./login')
+            router.push('./choose-role')
         }} />
       </View>
     </SafeAreaView>

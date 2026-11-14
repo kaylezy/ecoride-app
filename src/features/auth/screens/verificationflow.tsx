@@ -24,12 +24,7 @@ const VerificationFlow = ({
   onBack,
 }: VerificationFlowProps) => {
   const [code, setCode] = useState(["", "", "", ""]);
-  const inputs = [
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-  ];
+  const inputs = useRef<Array<any>>([]);
 
   const handleChange = (value: string, index: number) => {
     const formatted = value.replace(/[^0-9]/g, "");
@@ -37,8 +32,8 @@ const VerificationFlow = ({
     nextCode[index] = formatted.slice(-1);
     setCode(nextCode);
 
-    if (formatted && index < inputs.length - 1) {
-      inputs[index + 1].current?.focus();
+    if (formatted && index < inputs.current.length - 1) {
+      inputs.current[index + 1]?.focus();
     }
   };
 
@@ -65,7 +60,9 @@ const VerificationFlow = ({
         {code.map((digit, index) => (
           <TextInput
             key={index}
-            ref={inputs[index]}
+            ref={(ref) => {
+              inputs.current[index] = ref;
+            }}
             value={digit}
             onChangeText={(value) => handleChange(value, index)}
             keyboardType="number-pad"

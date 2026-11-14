@@ -1,7 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import { useState } from "react";
 import { Alert, Image, StyleSheet, Text, View } from "react-native";
+import {
+  getDashboardHref,
+  normalizeRole,
+} from "../../../lib/roleRouting";
 import { authApi } from "../api/apiClient";
 import LoginForm from "../components/loginform";
 
@@ -27,13 +31,19 @@ const LoginFlow = () => {
         await AsyncStorage.setItem("userToken", token);
         await AsyncStorage.setItem("userData", JSON.stringify(user));
 
-        const needsRoleSelection = !user?.role || user.role === "UNASSIGNED";
+        const normalizedRole = normalizeRole(user?.role);
+        const needsRoleSelection =
+          !normalizedRole || normalizedRole === "UNASSIGNED";
+
         if (needsRoleSelection) {
           console.log("[LoginFlow] routing to choose-role");
           router.replace("/choose-role");
         } else {
-          console.log("[LoginFlow] routing to tabs");
-          router.replace("/(tabs)");
+          console.log(
+            "[LoginFlow] routing to dashboard for role:",
+            normalizedRole,
+          );
+          router.replace(getDashboardHref(normalizedRole));
         }
       } else {
         console.log(

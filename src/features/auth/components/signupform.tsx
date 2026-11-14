@@ -1,7 +1,7 @@
 import Feather from "@expo/vector-icons/Feather";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   Alert,
   Image,
@@ -20,9 +20,10 @@ import { authApi } from "../api/apiClient";
 
 type SignupFormProps = {
   onLogin: () => void;
+  selectedRole?: string;
 };
 
-const SignupForm = ({ onLogin }: SignupFormProps) => {
+const SignupForm = ({ onLogin, selectedRole }: SignupFormProps) => {
   const router = useRouter();
 
   const [firstName, setFirstName] = useState("");
@@ -54,21 +55,36 @@ const SignupForm = ({ onLogin }: SignupFormProps) => {
     setLoading(true);
 
     try {
-      // 3. Call Backend Register API[cite: 1]
-      const response = await authApi.register({
+      const normalizedRole =
+        selectedRole &&
+        ["PASSENGER", "DRIVER", "CORPORATE"].includes(
+          selectedRole.toUpperCase(),
+        )
+          ? (selectedRole.toUpperCase() as "PASSENGER" | "DRIVER" | "CORPORATE")
+          : "PASSENGER";
+
+      const registerPayload = {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         email: email.trim().toLowerCase(),
         phoneNumber: formattedPhone,
-        password: password,
-      });
+        password,
+        confirmPassword,
+        role: normalizedRole,
+      };
+
+      const response = await authApi.register(registerPayload);
 
       if (response.success) {
         Alert.alert("Success", response.message || "Registration successful!");
 
         router.push({
           pathname: "/email-verification",
-          params: { email: email.trim().toLowerCase() },
+          params: {
+            email: email.trim().toLowerCase(),
+            selectedRole: normalizedRole,
+            password,
+          },
         });
         return;
       }

@@ -246,16 +246,21 @@
 //   },
 // });
 
-
-
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, BackHandler, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  BackHandler,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import CustomButton from "../../components/button";
-import { authApi } from "../../features/auth/api/apiClient";
 
 type RoutePath = "/passenger-role" | "/driver-role" | "/corporate";
 
@@ -299,12 +304,14 @@ export default function ChooseRole() {
   // Prevent back navigation to auth screen once on this screen
   useEffect(() => {
     const backAction = () => true; // Intercept & disable back press
-    const backHandler = BackHandler.addEventListener("hardwareBackPress", backAction);
+    const backHandler = BackHandler.addEventListener(
+      "hardwareBackPress",
+      backAction,
+    );
     return () => backHandler.remove();
   }, []);
 
   const navigateForward = async (formattedRole: string) => {
-    // 1. Update AsyncStorage locally
     const userDataRaw = await AsyncStorage.getItem("userData");
     const currentUser = userDataRaw ? JSON.parse(userDataRaw) : {};
     const updatedUser = {
@@ -313,44 +320,27 @@ export default function ChooseRole() {
     };
     await AsyncStorage.setItem("userData", JSON.stringify(updatedUser));
 
-    // 2. Route using replace instead of push (prevents backing back into role screen)
-    if (formattedRole === "DRIVER") {
-      router.replace("/driver-role");
-    } else if (formattedRole === "CORPORATE") {
-      router.replace("/corporate");
-    } else {
-      router.replace("/passenger-role");
-    }
+    router.replace({
+      pathname: "/signup",
+      params: { selectedRole: formattedRole },
+    });
   };
 
   const handleContinue = async () => {
     if (!selectedRole) return;
 
-    if (selectedRole === "corporate") {
-      await navigateForward("CORPORATE");
-      return;
-    }
-
     setLoading(true);
     const formattedRole = selectedRole.toUpperCase();
 
     try {
-      const response = await authApi.selectRole({ role: formattedRole });
-
-      if (response && response.success === false) {
-        Alert.alert("Role error", response.message || "Could not select role.");
-        return;
-      }
-
       await navigateForward(formattedRole);
     } catch (error: any) {
       const status = error.response?.status;
       const message =
         error.response?.data?.message ||
         error.message ||
-        "Could not select role. Please try again.";
+        "Could not continue. Please try again.";
 
-      // 💡 If status is 409 (Role already selected), ignore error and navigate forward!
       if (status === 409 || message.toLowerCase().includes("already")) {
         await navigateForward(formattedRole);
         return;

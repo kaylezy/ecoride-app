@@ -1,71 +1,35 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { ActivityIndicator, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { authApi } from "../../features/auth/api/apiClient";
-import DriverDashboard from "../../features/dashboard/driver/DriverDashboard";
-import PassengerDashboard from "../../features/dashboard/passenger/screens/PassengerDashboard";
+import { getDashboardHref } from "../../lib/roleRouting";
 
-type DashboardRole = "PASSENGER" | "DRIVER" | "UNASSIGNED" | null;
-
-export default function TabsIndex() {
+/**
+ * Legacy shared tabs entry — redirects to role-specific tab groups.
+ */
+export default function LegacyTabsRedirect() {
   const router = useRouter();
-  const [role, setRole] = useState<DashboardRole>(null);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const loadRole = async () => {
+    const redirect = async () => {
       try {
         const userData = await AsyncStorage.getItem("userData");
-        if (userData) {
-          const parsed = JSON.parse(userData);
-          setRole(parsed.role ?? "PASSENGER");
-        } else {
-          setRole("PASSENGER");
-        }
-
-        const meResponse = await authApi.getMe();
-        if (meResponse.success && meResponse.data) {
-          const roleFromApi = meResponse.data.role ?? "PASSENGER";
-          setRole(roleFromApi);
-          await AsyncStorage.setItem(
-            "userData",
-            JSON.stringify(meResponse.data),
-          );
-        }
-      } catch (error: any) {
-        if (error.response?.status === 401) {
-          await AsyncStorage.removeItem("userToken");
-          await AsyncStorage.removeItem("userData");
-          router.replace("/login");
-          return;
-        }
-
-        if (error.response?.status === 404) {
-          console.warn(
-            "[TabsIndex] current-user endpoint not available, using cached userData.",
-          );
-        } else {
-          console.error("[TabsIndex] Failed to get current user:", error);
-        }
-      } finally {
-        setLoading(false);
+        const role = userData ? JSON.parse(userData)?.role : null;
+        router.replace(getDashboardHref(role));
+      } catch {
+        router.replace(getDashboardHref("PASSENGER"));
       }
     };
 
-    loadRole();
+    redirect();
   }, [router]);
 
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#34A853" />
-      </SafeAreaView>
-    );
-  }
-
-  return role === "DRIVER" ? <DriverDashboard /> : <PassengerDashboard />;
+  return (
+    <SafeAreaView style={styles.loadingContainer}>
+      <ActivityIndicator size="large" color="#34A853" />
+    </SafeAreaView>
+  );
 }
 
 const styles = StyleSheet.create({

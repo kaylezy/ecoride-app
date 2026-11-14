@@ -10,7 +10,7 @@ const ApplicationSubmittedScreen = () => {
 
   const handleFinish = () => {
     // Routes the user to home/dashboard or auth landing
-    router.replace("/(tabs)" as Href);
+    router.replace("/(driver-tabs)" as Href);
   };
 
   return (

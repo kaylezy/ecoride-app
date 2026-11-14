@@ -17,7 +17,7 @@ export default function RootLayout() {
       }}
     >
       <Stack.Screen name="index" />
-      <Stack.Screen name="passenger-settings" />
+      {/* <Stack.Screen name="passenger-settings" /> */}
     </Stack>
   );
 }

@@ -179,14 +179,16 @@ export const authApi = {
     return response.data;
   },
 
-  getMe: async (): Promise<MeResponse> => {
-    return requestWithFallback<MeResponse>(
-      [
-        { path: "/auth/me", method: "get" },
-        { path: "/auth/profile", method: "get" },
-      ],
-      {},
-    );
+  getMe: async (): Promise<MeResponse | null> => {
+    try {
+      const response = await apiClient.get<MeResponse>("/auth/me");
+      return response.data;
+    } catch (error: any) {
+      if (error.response?.status === 404) {
+        return null;
+      }
+      throw error;
+    }
   },
 
   selectRole: async (

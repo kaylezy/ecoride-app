@@ -1,9 +1,12 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Image, StyleSheet, Text, View } from "react-native";
 import SignupForm from "../components/signupform";
 
 const SignupFlow = () => {
   const router = useRouter();
+  const params = useLocalSearchParams<{ selectedRole?: string }>();
+  const selectedRole =
+    typeof params.selectedRole === "string" ? params.selectedRole : undefined;
 
   return (
     <View style={styles.container}>
@@ -21,7 +24,10 @@ const SignupFlow = () => {
         />
       </View>
 
-      <SignupForm onLogin={() => router.push("/login")} />
+      <SignupForm
+        onLogin={() => router.push("/login")}
+        selectedRole={selectedRole}
+      />
     </View>
   );
 };

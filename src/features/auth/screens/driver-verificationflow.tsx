@@ -1,6 +1,6 @@
 import * as ImagePicker from "expo-image-picker";
 import { Href, useRouter } from "expo-router";
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   Alert,
   ScrollView,
@@ -26,15 +26,15 @@ const DriverVerificationFlow = () => {
   const [selfieUri, setSelfieUri] = useState<string | null>(null);
 
   // Vehicle Form Modal state
-  const [isVehicleModalVisible, setIsVehicleModalVisible] = useState(false);
-  const [isVehicleInfoComplete, setIsVehicleInfoComplete] = useState(false);
-  const [vehicleForm, setVehicleForm] = useState<VehicleFormData>({
-    make: "",
-    model: "",
-    year: "",
-    number: "",
-    colour: "",
-  });
+  // const [isVehicleModalVisible, setIsVehicleModalVisible] = useState(false);
+  // const [isVehicleInfoComplete, setIsVehicleInfoComplete] = useState(false);
+  // const [vehicleForm, setVehicleForm] = useState<VehicleFormData>({
+  //   make: "",
+  //   model: "",
+  //   year: "",
+  //   number: "",
+  //   colour: "",
+  // });
 
   const handleOpenCamera = async (type: "license" | "insurance" | "selfie") => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
@@ -59,21 +59,21 @@ const DriverVerificationFlow = () => {
     }
   };
 
-  const handleSaveVehicleInfo = () => {
-    if (!vehicleForm.make || !vehicleForm.model || !vehicleForm.number) {
-      Alert.alert(
-        "Incomplete Form",
-        "Please fill in required vehicle details.",
-      );
-      return;
-    }
-    setIsVehicleInfoComplete(true);
-    setIsVehicleModalVisible(false);
-  };
+  // const handleSaveVehicleInfo = () => {
+  //   if (!vehicleForm.make || !vehicleForm.model || !vehicleForm.number) {
+  //     Alert.alert(
+  //       "Incomplete Form",
+  //       "Please fill in required vehicle details.",
+  //     );
+  //     return;
+  //   }
+  //   setIsVehicleInfoComplete(true);
+  //   setIsVehicleModalVisible(false);
+  // };
 
   const completedCount = [
     driverLicenseUri,
-    isVehicleInfoComplete,
+    // isVehicleInfoComplete,
     insuranceUri,
     selfieUri,
   ].filter(Boolean).length;
@@ -117,18 +117,18 @@ const DriverVerificationFlow = () => {
             isCaptured={!!driverLicenseUri}
             onPressCheck={() => handleOpenCamera("license")}
           />
-
+          {/* 
           <IdentityCard
             type="vehicle-reg"
             title="Vehicle Registration"
             subtitle="Upload document"
             isCaptured={isVehicleInfoComplete}
             onPressCheck={() => setIsVehicleModalVisible(true)}
-          />
+          /> */}
 
           <IdentityCard
             type="insurance"
-            title="Insurance Certificate"
+            title="Vehicle Registration, Road Worthiness & Insurance Certificate"
             subtitle="Upload document"
             isCaptured={!!insuranceUri}
             onPressCheck={() => handleOpenCamera("insurance")}
@@ -164,13 +164,13 @@ const DriverVerificationFlow = () => {
       </View>
 
       {/* 4. Vehicle Information Form Modal Component */}
-      <VehicleInfoModal
+      {/* <VehicleInfoModal
         visible={isVehicleModalVisible}
         onClose={() => setIsVehicleModalVisible(false)}
         onSubmit={handleSaveVehicleInfo}
         formData={vehicleForm}
         setFormData={setVehicleForm}
-      />
+      /> */}
     </SafeAreaView>
   );
 };

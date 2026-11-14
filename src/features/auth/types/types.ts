@@ -77,7 +77,9 @@ export interface RegisterPayload {
   lastName: string;
   email: string;
   phoneNumber: string;
-  password?: string;
+  password: string;
+  confirmPassword: string;
+  role?: "UNASSIGNED" | "DRIVER" | "PASSENGER" | "CORPORATE";
 }
 
 export interface RegisterResponse {

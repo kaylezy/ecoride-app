@@ -48,14 +48,14 @@ const WelcomeOnboard = () => {
       <View style={styles.footer}>
         <CustomButton
           text="Find a Ride"
-          onPress={() => router.replace("/(tabs)" as Href)}
+          onPress={() => router.replace("/(passenger-tabs)" as Href)}
           style={styles.findRideBtn}
         />
 
         <CustomButton
           text="Go to Dashboard"
           textColor="#34A853"
-          onPress={() => router.replace("/(tabs)" as Href)}
+          onPress={() => router.replace("/(passenger-tabs)" as Href)}
           style={styles.dashboardBtn}
         />
       </View>

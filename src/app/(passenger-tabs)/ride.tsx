@@ -2,10 +2,10 @@ import { StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { JoinRideScreen } from "../../features/dashboard";
 
-export default function RideScreen() {
+export default function PassengerRideTab() {
   return (
     <SafeAreaView style={styles.container}>
-      <JoinRideScreen />;
+      <JoinRideScreen />
     </SafeAreaView>
   );
 }

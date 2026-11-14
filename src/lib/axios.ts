@@ -1,5 +1,15 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import axios from "axios";
+import { router } from "expo-router";
+
+export const clearAuthSession = async () => {
+  try {
+    await AsyncStorage.removeItem("userToken");
+    await AsyncStorage.removeItem("userData");
+  } catch (error) {
+    console.error("[Axios] Failed to clear auth session:", error);
+  }
+};
 
 export const apiClient = axios.create({
   baseURL: "https://ecoride-backend-0ll4.onrender.com/api/v1",
@@ -31,29 +41,52 @@ apiClient.interceptors.request.use(
 // Response error interceptor for global API error logging
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response) {
-      // The request was made and the server responded with a non-2xx status
+  async (error) => {
+    const status = error.response?.status;
+    const message =
+      error.response?.data?.message ||
+      error.response?.data?.error ||
+      error.message ||
+      "";
+
+    const isAuthFailure =
+      status === 401 ||
+      status === 403 ||
+      /jwt expired|invalid token|token expired|unauthorized/i.test(
+        String(message),
+      );
+
+    if (isAuthFailure) {
+      await clearAuthSession();
+      try {
+        router.replace("/login");
+      } catch (routeError) {
+        console.warn("[Axios] Redirect to login failed:", routeError);
+      }
+
       console.error(
-        `[Axios Response Error] ${error.config?.method?.toUpperCase()} ${error.config?.url} -> ${error.response.status}`,
+        `[Axios Response Error] ${error.config?.method?.toUpperCase()} ${error.config?.url} -> ${status}`,
         {
-          status: error.response.status,
-          data: error.response.data,
+          status,
+          data: error.response?.data,
+          message,
         },
       );
-    } else if (error.request) {
-      // The request was made but no response was received
+      return Promise.reject(error);
+    }
+
+    if (error.request) {
       console.error(
         "[Axios Response Error] No response received for request:",
         error.request,
       );
     } else {
-      // Something happened in setting up the request
       console.error(
         "[Axios Response Error] Request setup error:",
         error.message,
       );
     }
+
     return Promise.reject(error);
   },
 );

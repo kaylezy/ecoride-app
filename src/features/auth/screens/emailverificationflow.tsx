@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -6,8 +7,14 @@ import EmailVerificationForm from "../components/emailverificationform";
 
 const EmailVerificationFlow = () => {
   const router = useRouter();
-  const params = useLocalSearchParams<{ email?: string }>();
+  const params = useLocalSearchParams<{
+    email?: string;
+    selectedRole?: string;
+    password?: string;
+  }>();
   const email = params.email ?? "user@example.com";
+  const selectedRole = params.selectedRole ?? "PASSENGER";
+  const password = params.password ?? "";
   const [isVerifying, setIsVerifying] = useState(false);
 
   const handleVerify = async (code: string) => {
@@ -25,11 +32,39 @@ const EmailVerificationFlow = () => {
       });
 
       if (response.success) {
+        if (password) {
+          try {
+            const loginResponse = await authApi.login({
+              email: email.toLowerCase(),
+              password,
+            });
+            const payload = (loginResponse as any)?.data ?? loginResponse;
+            const token = payload?.token || payload?.accessToken;
+            const user = payload?.user ?? {
+              email: email.toLowerCase(),
+              role: selectedRole,
+            };
+
+            if (token) {
+              await AsyncStorage.setItem("userToken", String(token));
+              await AsyncStorage.setItem("userData", JSON.stringify(user));
+            }
+          } catch (loginError) {
+            console.warn(
+              "[EmailVerificationFlow] auto-login after verification failed:",
+              loginError,
+            );
+          }
+        }
+
         Alert.alert(
           "Success",
           response.message || "Email verified successfully.",
         );
-        router.replace("/verification-complete");
+        router.replace({
+          pathname: "/verification-complete",
+          params: { selectedRole },
+        });
         return;
       }
 

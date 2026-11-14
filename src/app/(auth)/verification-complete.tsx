@@ -1,10 +1,26 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import CustomButton from "../../components/button";
 
 export default function VerificationComplete() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ selectedRole?: string }>();
+  const selectedRole = params.selectedRole?.toUpperCase() ?? "PASSENGER";
+
+  const handleContinue = () => {
+    if (selectedRole === "DRIVER") {
+      router.replace("/(auth)/(driver)/driver-role");
+      return;
+    }
+
+    if (selectedRole === "CORPORATE") {
+      router.replace("/(auth)/(corporate)/corporate");
+      return;
+    }
+
+    router.replace("/(auth)/(passenger)/passenger-role");
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -16,7 +32,7 @@ export default function VerificationComplete() {
       </View>
       <Text style={styles.title}>Verification Complete</Text>
       <View style={styles.buttonRow}>
-        <CustomButton text="Continue" onPress={() => router.push("/login")} />
+        <CustomButton text="Continue" onPress={handleContinue} />
       </View>
     </SafeAreaView>
   );

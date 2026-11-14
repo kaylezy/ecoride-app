@@ -1,25 +1,29 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useNavigation } from "@react-navigation/native";
-import { router } from "expo-router";
+import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import { Image, StatusBar, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { getDashboardHref } from "../lib/roleRouting";
 
 export default function Index() {
-  const navigation = useNavigation();
+  const router = useRouter();
 
   useEffect(() => {
     const timer = setTimeout(async () => {
       const token = await AsyncStorage.getItem("userToken");
-      if (token) {
-        router.replace("/(tabs)");
-      } else {
+      const savedUser = await AsyncStorage.getItem("userData");
+
+      if (!token) {
         router.replace("./onboarding");
+        return;
       }
+
+      const savedRole = savedUser ? JSON.parse(savedUser)?.role : null;
+      router.replace(getDashboardHref(savedRole));
     }, 5000);
 
     return () => clearTimeout(timer);
-  }, [navigation]);
+  }, [router]);
 
   return (
     <SafeAreaView style={styles.container}>
