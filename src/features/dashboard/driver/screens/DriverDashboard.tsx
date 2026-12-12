@@ -1,8 +1,14 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const getGreeting = () => {
@@ -20,181 +26,298 @@ const getDisplayName = (user: any) => {
   return "there";
 };
 
+interface DashboardActivity {
+  active: boolean;
+  earnings: number;
+  totalRides: number;
+  completedRides: number;
+}
+
+const EMPTY_ACTIVITY: DashboardActivity = {
+  active: false,
+  earnings: 0,
+  totalRides: 0,
+  completedRides: 0,
+};
+
 export default function DriverDashboard() {
   const router = useRouter();
   const [displayName, setDisplayName] = useState("there");
   const [greeting, setGreeting] = useState(getGreeting());
+  const [activity, setActivity] = useState<DashboardActivity>(EMPTY_ACTIVITY);
 
-  useEffect(() => {
-    const loadProfile = async () => {
-      try {
-        const savedUser = await AsyncStorage.getItem("userData");
-        if (savedUser) {
-          const parsedUser = JSON.parse(savedUser);
-          setDisplayName(getDisplayName(parsedUser));
-        }
-      } catch (error) {
-        console.error("[DriverDashboard] Failed to read userData:", error);
+  const loadDashboard = useCallback(async () => {
+    setGreeting(getGreeting());
+    try {
+      const savedUser = await AsyncStorage.getItem("userData");
+      if (savedUser) {
+        const parsedUser = JSON.parse(savedUser);
+        setDisplayName(getDisplayName(parsedUser));
       }
-    };
 
-    loadProfile();
+      const savedActivity = await AsyncStorage.getItem(
+        "driverDashboardActivity",
+      );
+      setActivity(savedActivity ? JSON.parse(savedActivity) : EMPTY_ACTIVITY);
+    } catch (error) {
+      console.error("[DriverDashboard] Failed to load dashboard:", error);
+      setActivity(EMPTY_ACTIVITY);
+    }
   }, []);
 
+  useFocusEffect(
+    useCallback(() => {
+      loadDashboard();
+    }, [loadDashboard]),
+  );
+
+  const formatEarnings = (amount: number) =>
+    `₦${amount.toLocaleString("en-NG")}`;
+
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        {/* Header with Greeting & Notification Bell */}
+    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.headerRow}>
           <View>
             <Text style={styles.greeting}>{greeting}</Text>
             <Text style={styles.name}>{displayName} 👋</Text>
           </View>
-          <TouchableOpacity style={styles.notificationButton}>
-            <Ionicons name="notifications-outline" size={22} color="#34A853" />
+          <TouchableOpacity
+            style={styles.notificationButton}
+            onPress={() => router.push("/notifications")}
+            accessibilityRole="button"
+            accessibilityLabel="Notifications"
+          >
+            <Ionicons name="notifications-outline" size={20} color="#34A853" />
+            <View style={styles.notificationDot} />
           </TouchableOpacity>
         </View>
 
-        {/* Today's Overview Card */}
         <View style={styles.overviewCard}>
-          <Text style={styles.overviewCardTitle}>Today's Overview</Text>
-          <View style={styles.overviewStatsRow}>
-            <View style={styles.overviewStatItem}>
-              <Text style={styles.overviewValue}>₦0</Text>
-              <Text style={styles.overviewLabel}>Earnings</Text>
-            </View>
-            <View style={styles.overviewDivider} />
-            <View style={styles.overviewStatItem}>
-              <Text style={styles.overviewValue}>1</Text>
-              <Text style={styles.overviewLabel}>Trips</Text>
-            </View>
-            <View style={styles.overviewDivider} />
-            <View style={styles.overviewStatItem}>
-              <Text style={styles.overviewValue}>1</Text>
-              <Text style={styles.overviewLabel}>Seats Left</Text>
-            </View>
-          </View>
+          <Text style={styles.overviewTitle}>Today&apos;s Overview</Text>
+          <Text style={styles.overviewValue}>
+            {formatEarnings(activity.earnings)}
+          </Text>
+          <Text style={styles.overviewLabel}>Earnings</Text>
         </View>
 
-        {/* Quick Action Section */}
-        <View style={styles.sectionContainer}>
-          <Text style={styles.sectionHeaderTitle}>Quick Action</Text>
+        <View style={styles.quickSection}>
+          <Text style={styles.sectionTitle}>Quick Action</Text>
           <View style={styles.quickActionRow}>
             <TouchableOpacity
-              style={styles.quickActionButton}
+              style={styles.quickActionCard}
               onPress={() => router.push("/(driver-tabs)/create" as any)}
             >
-              <View style={styles.quickActionIconBox}>
-                <Ionicons name="add" size={20} color="#34A853" />
+              <View style={styles.quickActionIcon}>
+                <Ionicons name="add" size={25} color="#34A853" />
               </View>
               <Text style={styles.quickActionText}>Create Ride</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.quickActionButton}>
-              <View style={styles.quickActionIconBox}>
-                <Ionicons name="calendar-outline" size={20} color="#34A853" />
+            <TouchableOpacity
+              style={styles.quickActionCard}
+              onPress={() => router.push("/(driver-tabs)/ride" as any)}
+            >
+              <View style={styles.quickActionIcon}>
+                <Ionicons name="people" size={25} color="#34A853" />
               </View>
-              <Text style={styles.quickActionText}>Schedule Ride</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.quickActionButton}>
-              <View style={styles.quickActionIconBox}>
-                <Ionicons name="people-outline" size={20} color="#34A853" />
-              </View>
-              <Text style={styles.quickActionText}>My Passengers</Text>
+              <Text style={styles.quickActionText}>Ride details</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.quickActionButton}
-              onPress={() => router.push("/(driver-tabs)/earning" as any)}
+              style={styles.quickActionCard}
+              onPress={() => router.push("/earnings" as any)}
             >
-              <View style={styles.quickActionIconBox}>
-                <Ionicons name="wallet-outline" size={20} color="#34A853" />
+              <View style={styles.quickActionIcon}>
+                <Ionicons name="wallet" size={25} color="#34A853" />
               </View>
               <Text style={styles.quickActionText}>Wallet</Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Active Ride Section */}
-        <View style={styles.sectionContainer}>
-          <Text style={styles.sectionHeaderTitle}>Active Ride</Text>
-          <View style={styles.activeRideCard}>
-            <View style={styles.activeRideRouteRow}>
-              <View style={styles.routeIndicatorColumn}>
-                <View style={styles.originDot} />
-                <View style={styles.routeLine} />
-                <View style={styles.destinationDot} />
+        {activity.active ? (
+          <>
+            <View style={styles.incomingCard}>
+              <View style={styles.incomingIcon}>
+                <Ionicons name="person" size={20} color="#34A853" />
               </View>
-              <View style={styles.routeTextColumn}>
-                <View style={styles.routeStop}>
-                  <Text style={styles.stopName}>Lekki Phase 1</Text>
-                  <Text style={styles.stopSub}>Lagos</Text>
+              <View style={styles.incomingDetails}>
+                <View style={styles.incomingNameRow}>
+                  <Text style={styles.incomingName}>Victoria Island</Text>
+                  <View style={styles.pendingDot} />
                 </View>
-                <View style={styles.routeStop}>
-                  <Text style={styles.stopName}>Victoria Island</Text>
-                  <Text style={styles.stopSub}>Lagos</Text>
-                </View>
+                <Text style={styles.incomingMeta}>Lekki Lagos</Text>
+                <Text style={styles.incomingRoute}>Lekki Phase 1</Text>
               </View>
-              <View style={styles.routeMetaColumn}>
-                <View style={styles.metaItem}>
-                  <Text style={styles.metaLabel}>Departure</Text>
-                  <Text style={styles.metaVal}>07:30 AM</Text>
-                </View>
-                <View style={styles.metaItem}>
-                  <Text style={styles.metaLabel}>Passenger</Text>
-                  <Text style={styles.metaVal}>3/4</Text>
-                </View>
-                <View style={styles.metaItem}>
-                  <Text style={styles.metaLabel}>Est Earning</Text>
-                  <Text style={styles.metaValBold}>₦ 4,800</Text>
-                </View>
+              <View style={styles.incomingRight}>
+                <Text style={styles.incomingTime}>3 mins ago</Text>
+                <Text style={styles.incomingFare}>₦4,800</Text>
+                <TouchableOpacity
+                  style={styles.moreButton}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/ride-request" as any,
+                      params: { id: "vic" },
+                    })
+                  }
+                >
+                  <Text style={styles.moreButtonText}>More Ride</Text>
+                </TouchableOpacity>
               </View>
             </View>
-            <TouchableOpacity style={styles.viewRideButton}>
-              <Text style={styles.viewRideButtonText}>View Ride</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
 
-        {/* Upcoming Trips Section */}
-        <View style={styles.sectionContainer}>
-          <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionHeaderTitle}>Up coming ride</Text>
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Active Ride</Text>
+              <View style={styles.activeRideCard}>
+                <View style={styles.activeRideRoute}>
+                  <View style={styles.routeIndicator}>
+                    <View style={styles.redDot} />
+                    <View style={styles.routeLine} />
+                    <View style={styles.greenDot} />
+                  </View>
+                  <View style={styles.routeText}>
+                    <View>
+                      <Text style={styles.routeTitle}>Lekki Phase 1</Text>
+                      <Text style={styles.routeCity}>Lagos</Text>
+                    </View>
+                    <View>
+                      <Text style={styles.routeTitle}>Victoria Island</Text>
+                      <Text style={styles.routeCity}>Lagos</Text>
+                    </View>
+                  </View>
+                  <View style={styles.rideMeta}>
+                    <View>
+                      <Text style={styles.metaLabel}>Departure</Text>
+                      <Text style={styles.metaValue}>07:30 AM</Text>
+                    </View>
+                    <View>
+                      <Text style={styles.metaLabel}>Passenger</Text>
+                      <Text style={styles.metaValue}>3/4</Text>
+                    </View>
+                    <View>
+                      <Text style={styles.metaLabel}>Est. earning</Text>
+                      <Text style={styles.metaValueBold}>₦4,800</Text>
+                    </View>
+                  </View>
+                </View>
+                <TouchableOpacity
+                  style={styles.viewRideButton}
+                  onPress={() => router.push("/(driver-tabs)/ride" as any)}
+                >
+                  <Text style={styles.viewRideText}>View Ride</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={styles.section}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={styles.sectionTitle}>Upcoming ride</Text>
+                <TouchableOpacity
+                  onPress={() => router.push("/(driver-tabs)/ride" as any)}
+                >
+                  <Text style={styles.seeAll}>See all &gt;</Text>
+                </TouchableOpacity>
+              </View>
+              {[
+                { time: "09:42 AM", passengers: 2, status: "Upcoming" },
+                { time: "10:32 AM", passengers: 4, status: "Upcoming" },
+              ].map((ride, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={styles.upcomingCard}
+                  onPress={() => router.push("/(driver-tabs)/ride" as any)}
+                >
+                  <View>
+                    <Text style={styles.upcomingRoute}>
+                      Lekki Phase 1 → V.I Lagos
+                    </Text>
+                    <Text style={styles.upcomingMeta}>
+                      {ride.time} • {ride.passengers} Passenger
+                    </Text>
+                  </View>
+                  <View style={styles.upcomingBadge}>
+                    <Text style={styles.upcomingBadgeText}>{ride.status}</Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Recent Request</Text>
+              <TouchableOpacity
+                style={styles.recentCard}
+                onPress={() =>
+                  router.push({
+                    pathname: "/ride-request" as any,
+                    params: { id: "adetola" },
+                  })
+                }
+              >
+                <View style={styles.recentAvatar}>
+                  <Ionicons name="person" size={22} color="#34A853" />
+                </View>
+                <View style={styles.recentDetails}>
+                  <View style={styles.recentNameRow}>
+                    <Text style={styles.recentName}>Adetola S.</Text>
+                    <Ionicons name="star" size={11} color="#F59E0B" />
+                    <Text style={styles.recentRating}>4.8</Text>
+                  </View>
+                  <Text style={styles.recentMeta}>Lekki Lagos</Text>
+                </View>
+                <View style={styles.recentRight}>
+                  <View style={styles.acceptedBadge}>
+                    <Text style={styles.acceptedText}>Accepted</Text>
+                  </View>
+                  <Text style={styles.recentFare}>₦ 1,200</Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+          </>
+        ) : (
+          <View style={styles.emptyStateCard}>
+            <View style={styles.emptyIllustration}>
+              <View style={styles.emptyCarCircle}>
+                <Ionicons name="car" size={34} color="#34A853" />
+              </View>
+            </View>
+            <Text style={styles.emptyTitle}>No active ride yet</Text>
+            <Text style={styles.emptyText}>Create a ride to get started</Text>
             <TouchableOpacity
-              onPress={() => router.push("/(driver-tabs)/ride" as any)}
+              style={styles.emptyButton}
+              onPress={() => router.push("/(driver-tabs)/create" as any)}
             >
-              <Text style={styles.seeAllText}>See all &gt;</Text>
+              <Text style={styles.emptyButtonText}>Create Ride</Text>
             </TouchableOpacity>
           </View>
+        )}
 
-          <TouchableOpacity
-            style={styles.tripCard}
-            onPress={() => router.push("/(driver-tabs)/ride" as any)}
-            activeOpacity={0.85}
-          >
-            <View style={styles.tripDetails}>
-              <Text style={styles.tripRoute}>Lekki Phase 1 → V.I, Lagos</Text>
-              <Text style={styles.tripSub}>10:30 AM  •  2 Passenger</Text>
+        <View style={styles.statsRow}>
+          <View style={styles.statCard}>
+            <View style={styles.statIcon}>
+              <Ionicons name="car" size={24} color="#34A853" />
             </View>
-            <View style={styles.upcomingBadge}>
-              <Text style={styles.upcomingBadgeText}>Upcoming</Text>
+            <View>
+              <Text style={styles.statLabel}>Total Ride</Text>
+              <Text style={styles.statValue}>
+                {activity.active ? activity.totalRides : "—"}
+              </Text>
             </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.tripCard}
-            onPress={() => router.push("/(driver-tabs)/ride" as any)}
-            activeOpacity={0.85}
-          >
-            <View style={styles.tripDetails}>
-              <Text style={styles.tripRoute}>Lekki Phase 1 → V.I, Lagos</Text>
-              <Text style={styles.tripSub}>10:30 AM  •  2 Passenger</Text>
+          </View>
+          <View style={styles.statCard}>
+            <View style={styles.statIcon}>
+              <Ionicons name="car" size={24} color="#34A853" />
             </View>
-            <View style={styles.upcomingBadge}>
-              <Text style={styles.upcomingBadgeText}>Upcoming</Text>
+            <View>
+              <Text style={styles.statLabel}>Completed Ride</Text>
+              <Text style={styles.statValue}>
+                {activity.active ? activity.completedRides : "—"}
+              </Text>
             </View>
-          </TouchableOpacity>
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -202,234 +325,338 @@ export default function DriverDashboard() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: "#F8FEF5" },
-  container: { padding: 20, paddingBottom: 40 },
+  safeArea: { flex: 1, backgroundColor: "#f5fef5" },
+  container: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 28 },
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    marginBottom: 20,
+    marginBottom: 12,
   },
-  greeting: { fontSize: 15, color: "#4B5563" },
-  name: { fontSize: 26, color: "#111827", fontWeight: "700" },
+  greeting: { fontFamily: "regular", fontSize: 11, color: "#6B7280" },
+  name: { fontFamily: "bold", fontSize: 20, color: "#111827", marginTop: 1 },
   notificationButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: "#FFFFFF",
-    justifyContent: "center",
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
+    justifyContent: "center",
+  },
+  notificationDot: {
+    position: "absolute",
+    right: 8,
+    top: 7,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#34A853",
   },
   overviewCard: {
+    // height: 120,
+    borderRadius: 14,
     backgroundColor: "#34A853",
-    borderRadius: 20,
-    padding: 20,
-    marginBottom: 24,
+    // padding: 28,
+    paddingHorizontal: 16,
+    paddingVertical: 26,
+    marginBottom: 18,
   },
-  overviewCardTitle: {
+  overviewTitle: {
+    fontFamily: "semibold",
+    fontSize: 16,
     color: "#FFFFFF",
-    fontSize: 15,
-    fontWeight: "600",
-    marginBottom: 16,
-  },
-  overviewStatsRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  overviewStatItem: {
-    flex: 1,
-    alignItems: "center",
   },
   overviewValue: {
+    fontFamily: "bold",
+    fontSize: 22,
     color: "#FFFFFF",
-    fontSize: 24,
-    fontWeight: "700",
-    marginBottom: 4,
+    marginTop: 16,
   },
   overviewLabel: {
-    color: "#D9F8D9",
-    fontSize: 13,
-    fontWeight: "500",
+    fontFamily: "regular",
+    fontSize: 16,
+    marginTop: 16,
+    marginBottom: -12,
+    color: "#E4F5E7",
   },
-  overviewDivider: {
-    width: 1,
-    height: 36,
-    backgroundColor: "rgba(255,255,255,0.3)",
-  },
-  sectionContainer: {
-    marginBottom: 24,
+  quickSection: { marginBottom: 16 },
+  section: { marginBottom: 16 },
+  sectionTitle: {
+    fontFamily: "bold",
+    fontSize: 16,
+    color: "#111827",
+    marginBottom: 9,
   },
   sectionHeaderRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 12,
   },
-  sectionHeaderTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#111827",
-    marginBottom: 12,
-  },
-  seeAllText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#34A853",
-  },
+  seeAll: { fontFamily: "semibold", fontSize: 11, color: "#34A853" },
   quickActionRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
     gap: 8,
   },
-  quickActionButton: {
+  quickActionCard: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 4,
-    alignItems: "center",
-    borderWidth: 1,
+    height: 88,
+    backgroundColor: "#FFF",
     borderColor: "#E5E7EB",
-  },
-  quickActionIconBox: {
-    width: 38,
-    height: 38,
+    borderWidth: 1,
     borderRadius: 12,
-    backgroundColor: "#E8F5E9",
-    justifyContent: "center",
     alignItems: "center",
-    marginBottom: 8,
+    justifyContent: "center",
+  },
+  quickActionIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 100,
+    backgroundColor: "#FFF",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 7,
   },
   quickActionText: {
-    fontSize: 11,
-    fontWeight: "600",
+    fontFamily: "semibold",
+    fontSize: 14,
     color: "#374151",
-    textAlign: "center",
   },
-  activeRideCard: {
+  emptyStateCard: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 18,
-    borderWidth: 1,
+    borderRadius: 12,
     borderColor: "#E5E7EB",
-    shadowColor: "#000",
-    shadowOpacity: 0.03,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  activeRideRouteRow: {
-    flexDirection: "row",
-    marginBottom: 16,
-  },
-  routeIndicatorColumn: {
-    width: 16,
+    borderWidth: 1,
     alignItems: "center",
-    marginRight: 10,
-    paddingTop: 4,
+    marginBottom: 16,
+    paddingVertical: 20,
   },
-  originDot: {
-    width: 8,
-    height: 8,
+  emptyIllustration: {
+    width: 78,
+    height: 78,
+    marginTop: 24,
+    borderRadius: 39,
+    backgroundColor: "#F1F9F3",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyCarCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#E7F4EA",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyTitle: {
+    fontFamily: "bold",
+    fontSize: 16,
+    color: "#2b8142",
+    marginTop: 8,
+  },
+  emptyText: {
+    fontFamily: "regular",
+    fontSize: 14,
+    color: "#a0a3a9",
+    marginTop: 3,
+  },
+  emptyButton: {
+    backgroundColor: "#ddf9e3",
+    borderRadius: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    marginTop: 10,
+  },
+  emptyButtonText: {
+    fontFamily: "semibold",
+    fontSize: 14,
+    color: "#34A853",
+  },
+  statsRow: { flexDirection: "row", gap: 8 },
+  statCard: {
+    flex: 1,
+    borderRadius: 10,
+    backgroundColor: "#FFFFFF",
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    borderColor: "#11182727",
+    borderWidth: 1,
+  },
+  statIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "#EAF6ED",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 8,
+  },
+  statLabel: { fontFamily: "bold", fontSize: 12, color: "#111827" },
+  statValue: { fontFamily: "bold", fontSize: 14, color: "#111827" },
+  incomingCard: {
+    minHeight: 78,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 10,
+    marginBottom: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    flexDirection: "row",
+  },
+  incomingIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "#EAF6ED",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  incomingDetails: { flex: 1, marginLeft: 8 },
+  incomingNameRow: { flexDirection: "row", alignItems: "center" },
+  incomingName: { fontFamily: "semibold", fontSize: 14, color: "#111827" },
+  pendingDot: {
+    width: 7,
+    height: 7,
     borderRadius: 4,
     backgroundColor: "#EA4335",
+    marginLeft: 5,
   },
+  incomingMeta: { fontFamily: "regular", fontSize: 14, color: "#9CA3AF" },
+  incomingRoute: {
+    fontFamily: "regular",
+    fontSize: 12,
+    color: "#374151",
+    marginTop: 5,
+  },
+  incomingRight: { alignItems: "flex-end" },
+  incomingTime: { fontFamily: "regular", fontSize: 12, color: "#EA4335" },
+  incomingFare: {
+    fontFamily: "bold",
+    fontSize: 14,
+    color: "#111827",
+    marginTop: 5,
+  },
+  moreButton: {
+    backgroundColor: "#34A853",
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    marginTop: 8,
+  },
+  moreButtonText: { fontFamily: "semibold", fontSize: 12, color: "#FFFFFF" },
+  activeRideCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 10,
+    padding: 10,
+  },
+  activeRideRoute: { flexDirection: "row", minHeight: 82 },
+  routeIndicator: { width: 12, alignItems: "center", paddingTop: 5 },
+  redDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#EA4335" },
   routeLine: {
-    width: 2,
-    height: 28,
-    backgroundColor: "#E5E7EB",
-    marginVertical: 2,
+    width: 1,
+    height: 38,
+    backgroundColor: "#D1D5DB",
+    marginVertical: 3,
   },
-  destinationDot: {
-    width: 8,
-    height: 8,
+  greenDot: {
+    width: 7,
+    height: 7,
     borderRadius: 4,
     backgroundColor: "#34A853",
   },
-  routeTextColumn: {
-    flex: 1,
-    justifyContent: "space-between",
-  },
-  routeStop: {
-    marginBottom: 8,
-  },
-  stopName: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#111827",
-  },
-  stopSub: {
-    fontSize: 12,
-    color: "#6B7280",
-  },
-  routeMetaColumn: {
-    alignItems: "flex-end",
-    justifyContent: "space-between",
-  },
-  metaItem: {
-    alignItems: "flex-end",
-    marginBottom: 4,
-  },
+  routeText: { flex: 1, justifyContent: "space-between", paddingBottom: 7 },
+  routeTitle: { fontFamily: "semibold", fontSize: 14, color: "#111827" },
+  routeCity: { fontFamily: "regular", fontSize: 14, color: "#9CA3AF" },
+  rideMeta: { alignItems: "flex-end", justifyContent: "space-between" },
   metaLabel: {
-    fontSize: 10,
+    fontFamily: "regular",
+    fontSize: 14,
     color: "#9CA3AF",
+    textAlign: "right",
   },
-  metaVal: {
-    fontSize: 12,
-    fontWeight: "600",
+  metaValue: {
+    fontFamily: "semibold",
+    fontSize: 14,
     color: "#374151",
+    textAlign: "right",
   },
-  metaValBold: {
-    fontSize: 13,
-    fontWeight: "700",
+  metaValueBold: {
+    fontFamily: "bold",
+    fontSize: 14,
     color: "#111827",
+    textAlign: "right",
   },
   viewRideButton: {
+    height: 36,
+    borderRadius: 8,
     backgroundColor: "#34A853",
-    borderRadius: 12,
-    paddingVertical: 12,
     alignItems: "center",
+    justifyContent: "center",
+    marginTop: 10,
   },
-  viewRideButtonText: {
-    color: "#FFFFFF",
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  tripCard: {
+  viewRideText: { fontFamily: "semibold", fontSize: 14, color: "#FFFFFF" },
+  upcomingCard: {
+    height: 54,
     backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 10,
+    paddingHorizontal: 10,
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
+    justifyContent: "space-between",
+    marginBottom: 7,
   },
-  tripDetails: {
-    flex: 1,
-  },
-  tripRoute: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#111827",
-    marginBottom: 4,
-  },
-  tripSub: {
-    fontSize: 13,
-    color: "#6B7280",
+  upcomingRoute: { fontFamily: "semibold", fontSize: 14, color: "#111827" },
+  upcomingMeta: {
+    fontFamily: "regular",
+    fontSize: 14,
+    color: "#9CA3AF",
+    marginTop: 4,
   },
   upcomingBadge: {
-    backgroundColor: "#E8F5E9",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
+    backgroundColor: "#E7F4EA",
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
   },
-  upcomingBadgeText: {
-    color: "#34A853",
-    fontSize: 12,
-    fontWeight: "600",
+  upcomingBadgeText: { fontFamily: "semibold", fontSize: 14, color: "#34A853" },
+  recentCard: {
+    height: 62,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  recentAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "#F2C89A",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  recentDetails: { flex: 1, marginLeft: 8 },
+  recentNameRow: { flexDirection: "row", alignItems: "center", gap: 3 },
+  recentName: { fontFamily: "semibold", fontSize: 14, color: "#111827" },
+  recentRating: { fontFamily: "regular", fontSize: 14, color: "#374151" },
+  recentMeta: {
+    fontFamily: "regular",
+    fontSize: 14,
+    color: "#9CA3AF",
+    marginTop: 3,
+  },
+  recentRight: { alignItems: "flex-end" },
+  acceptedBadge: {
+    backgroundColor: "#E7F4EA",
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  acceptedText: { fontFamily: "semibold", fontSize: 14, color: "#34A853" },
+  recentFare: {
+    fontFamily: "regular",
+    fontSize: 14,
+    color: "#111827",
+    marginTop: 5,
   },
 });

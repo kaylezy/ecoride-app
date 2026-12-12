@@ -1,6 +1,6 @@
 import DriverApplicationSubmittedFlow from "./screens/driver-application-submittedflow";
 import DriverReviewAndSubmitFlow from "./screens/driver-review-submitflow";
-import DriverVehicleInspectionFlow from "./screens/driver-vehicle-inspectionflow";
+// import DriverVehicleInspectionFlow from "./screens/driver-vehicle-inspectionflow";
 import DriverVerificationFlow from "./screens/driver-verificationflow";
 import DriverFlow from "./screens/driverflow";
 import EmailVerificationFlow from "./screens/emailverificationflow";
@@ -19,7 +19,7 @@ export {
   //driver flow here
   DriverFlow,
   DriverReviewAndSubmitFlow,
-  DriverVehicleInspectionFlow,
+  // DriverVehicleInspectionFlow,
   DriverVerificationFlow,
   EmailVerificationFlow,
   ForgotPasswordFlow,

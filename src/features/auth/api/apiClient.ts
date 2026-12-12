@@ -171,6 +171,15 @@ export const authApi = {
     );
   },
 
+  resendEmailVerificationCode: async (
+    payload: { email: string },
+  ): Promise<VerifyEmailResponse> => {
+    return requestWithFallback<VerifyEmailResponse>(
+      [{ path: "/otp/verify-email", method: "post" }],
+      payload,
+    );
+  },
+
   login: async (payload: LoginPayload): Promise<LoginResponse> => {
     const response = await apiClient.post<LoginResponse>(
       "/auth/login",

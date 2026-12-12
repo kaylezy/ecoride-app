@@ -55,8 +55,11 @@ apiClient.interceptors.response.use(
       /jwt expired|invalid token|token expired|unauthorized/i.test(
         String(message),
       );
+    const isPublicAuthRequest = /\/auth\/(login|register)\/?$/.test(
+      error.config?.url ?? "",
+    );
 
-    if (isAuthFailure) {
+    if (isAuthFailure && !isPublicAuthRequest) {
       await clearAuthSession();
       try {
         router.replace("/login");

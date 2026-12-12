@@ -1,9 +1,10 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import ForgotPasswordForm from "../components/forgotpasswordform";
 
 const ForgotPasswordFlow = () => {
   const router = useRouter();
+  const { authRole } = useLocalSearchParams<{ authRole?: string }>();
 
   return (
     <View style={styles.container}>
@@ -30,7 +31,11 @@ const ForgotPasswordFlow = () => {
               `/email-verification?email=${encodeURIComponent(email)}`,
             );
           }}
-          onBackToLogin={() => router.push("/login")}
+          onBackToLogin={() =>
+            router.push(
+              authRole === "DRIVER" ? "/driver-auth/login" : "/login",
+            )
+          }
         />
       </View>
     </View>

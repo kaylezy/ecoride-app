@@ -1,12 +1,17 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import CustomButton from "@/components/button";
-import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
+  Text,
+  TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -27,6 +32,7 @@ import {
 } from "../types/createRideTypes";
 
 type SheetType = "from" | "to" | "date" | "time" | "repeat" | null;
+type CreateRideStatus = "idle" | "loading" | "success";
 
 const LOCATION_OPTIONS = [
   { label: "Lekki Phase 1, Lagos", value: "Lekki Phase 1, Lagos" },
@@ -58,6 +64,32 @@ export default function CreateRideScreen() {
   const [form, setForm] = useState<CreateRideFormData>(DEFAULT_CREATE_RIDE_FORM);
   const [activeSheet, setActiveSheet] = useState<SheetType>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [rideStatus, setRideStatus] = useState<CreateRideStatus>("idle");
+  const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const resetCreateState = useCallback(() => {
+    if (successTimerRef.current) {
+      clearTimeout(successTimerRef.current);
+      successTimerRef.current = null;
+    }
+    setRideStatus("idle");
+    setSubmitting(false);
+    setActiveSheet(null);
+    setForm(DEFAULT_CREATE_RIDE_FORM);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      resetCreateState();
+
+      return () => {
+        if (successTimerRef.current) {
+          clearTimeout(successTimerRef.current);
+          successTimerRef.current = null;
+        }
+      };
+    }, [resetCreateState]),
+  );
 
   const updateForm = <K extends keyof CreateRideFormData>(
     key: K,
@@ -161,19 +193,92 @@ export default function CreateRideScreen() {
     }
 
     setSubmitting(true);
+    setRideStatus("loading");
     try {
-      // API wiring can plug in here later (dashboardApi.createRide)
-      console.log("[CreateRideScreen] payload:", form);
-      Alert.alert("Ride created", "Your ride has been created successfully.", [
-        {
-          text: "OK",
-          onPress: () => router.replace("/(driver-tabs)" as any),
-        },
-      ]);
+      await AsyncStorage.setItem(
+        "driverDashboardActivity",
+        JSON.stringify({
+          active: true,
+          earnings: 124000,
+          totalRides: 10,
+          completedRides: 5,
+        }),
+      );
+      successTimerRef.current = setTimeout(() => {
+        setRideStatus("success");
+        successTimerRef.current = null;
+      }, 1200);
+    } catch (error) {
+      console.error("[CreateRideScreen] Failed to create ride:", error);
+      resetCreateState();
+      Alert.alert("Unable to create ride", "Please try again.");
     } finally {
       setSubmitting(false);
     }
   };
+
+  if (rideStatus === "loading") {
+    return (
+      <SafeAreaView style={styles.statusSafeArea} edges={["top", "left", "right"]}>
+        <View style={styles.statusHeader}>
+          <TouchableOpacity
+            style={styles.statusBackButton}
+            onPress={resetCreateState}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+          >
+            <Ionicons name="chevron-back" size={22} color="#111827" />
+          </TouchableOpacity>
+        </View>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size={44} color="#34A853" />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (rideStatus === "success") {
+    return (
+      <SafeAreaView style={styles.statusSafeArea} edges={["top", "left", "right"]}>
+        <View style={styles.successHeader}>
+          <TouchableOpacity
+            style={styles.statusBackButton}
+            onPress={resetCreateState}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+          >
+            <Ionicons name="chevron-back" size={22} color="#111827" />
+          </TouchableOpacity>
+          <Text style={styles.successHeaderTitle}>Create Trip</Text>
+          <TouchableOpacity
+            style={styles.statusNotificationButton}
+            onPress={() => router.push("/notifications")}
+            accessibilityRole="button"
+            accessibilityLabel="Notifications"
+          >
+            <Ionicons name="notifications-outline" size={20} color="#34A853" />
+          </TouchableOpacity>
+        </View>
+        <View style={styles.successContainer}>
+          <View style={styles.successCheckOuter}>
+            <View style={styles.successCheckInner}>
+              <Ionicons name="checkmark" size={48} color="#FFFFFF" />
+            </View>
+          </View>
+          <Text style={styles.successTitle}>Ride created{"\n"}successfully</Text>
+        </View>
+        <View style={styles.successFooter}>
+          <TouchableOpacity
+            style={styles.dashboardButton}
+            onPress={() => router.replace("/(driver-tabs)" as any)}
+            accessibilityRole="button"
+          >
+            <Text style={styles.dashboardButtonText}>Go to dashboard</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
@@ -184,6 +289,7 @@ export default function CreateRideScreen() {
         <View style={styles.container}>
           <CreateRideHeader
             onBack={() => router.replace("/(driver-tabs)" as any)}
+            onNotifications={() => router.push("/notifications")}
           />
 
           <ScrollView
@@ -262,6 +368,95 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: "#F8FEF5",
+  },
+  statusSafeArea: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+  },
+  statusHeader: {
+    height: 64,
+    justifyContent: "center",
+    paddingHorizontal: 16,
+  },
+  statusBackButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#F5F7F6",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  statusNotificationButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#F5F7F6",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  loadingContainer: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  successHeader: {
+    height: 64,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+  },
+  successHeaderTitle: {
+    fontFamily: "semibold",
+    fontSize: 16,
+    color: "#111827",
+  },
+  successContainer: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingBottom: 40,
+  },
+  successCheckOuter: {
+    width: 180,
+    height: 180,
+    borderRadius: 90,
+    borderWidth: 2,
+    borderColor: "#34A853",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  successCheckInner: {
+    width: 154,
+    height: 154,
+    borderRadius: 77,
+    backgroundColor: "#34A853",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  successTitle: {
+    fontFamily: "bold",
+    fontSize: 22,
+    lineHeight: 30,
+    color: "#111827",
+    textAlign: "center",
+    marginTop: 26,
+  },
+  successFooter: {
+    paddingHorizontal: 20,
+    paddingBottom: Platform.OS === "ios" ? 28 : 20,
+  },
+  dashboardButton: {
+    height: 56,
+    borderRadius: 14,
+    backgroundColor: "#34A853",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dashboardButtonText: {
+    fontFamily: "semibold",
+    fontSize: 16,
+    color: "#FFFFFF",
   },
   flex: {
     flex: 1,

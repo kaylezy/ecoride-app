@@ -20,7 +20,11 @@ import {
 } from "../types/driverProfileTypes";
 
 const MENU_ITEMS: DriverProfileMenuItem[] = [
-  { id: "personal-info", title: "Personal Information", icon: "person-outline" },
+  {
+    id: "personal-info",
+    title: "Personal Information",
+    icon: "person-outline",
+  },
   { id: "payment-methods", title: "Payment Methods", icon: "business-outline" },
   { id: "vehicle-details", title: "Vehicle Details", icon: "car-outline" },
   { id: "document", title: "Document", icon: "document-text-outline" },
@@ -86,7 +90,7 @@ export default function DriverProfileScreen() {
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <View style={styles.container}>
         <DriverProfileHeaderBar
-          onSettings={() => notifySoon("Driver Settings")}
+          onSettings={() => router.push("/driver-settings" as any)}
         />
 
         <ScrollView
@@ -112,9 +116,9 @@ export default function DriverProfileScreen() {
             }}
           />
 
-          <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+          {/* <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
             <Text style={styles.logoutText}>Log out</Text>
-          </TouchableOpacity>
+          </TouchableOpacity> */}
         </ScrollView>
       </View>
     </SafeAreaView>

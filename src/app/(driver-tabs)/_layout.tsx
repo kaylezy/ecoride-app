@@ -38,9 +38,9 @@ export default function DriverTabsLayout() {
           } else if (route.name === "ride") {
             iconName = focused ? "car" : "car-outline";
             label = "Ride";
-          } else if (route.name === "earning") {
-            iconName = focused ? "wallet" : "wallet-outline";
-            label = "Earning";
+          } else if (route.name === "ride-history") {
+            iconName = focused ? "timer" : "timer-outline";
+            label = "Ride History";
           } else if (route.name === "profile") {
             iconName = focused ? "person" : "person-outline";
             label = "Profile";
@@ -92,7 +92,10 @@ export default function DriverTabsLayout() {
           ),
         }}
       />
-      <Tabs.Screen name="earning" options={{ title: "Earning" }} />
+      <Tabs.Screen
+        name="ride-history"
+        options={{ title: "Ride History" }}
+      />
       <Tabs.Screen name="profile" options={{ title: "Profile" }} />
     </Tabs>
   );

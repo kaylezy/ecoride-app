@@ -320,6 +320,11 @@ export default function ChooseRole() {
     };
     await AsyncStorage.setItem("userData", JSON.stringify(updatedUser));
 
+    if (formattedRole === "DRIVER") {
+      router.replace("/driver-auth/signup");
+      return;
+    }
+
     router.replace({
       pathname: "/signup",
       params: { selectedRole: formattedRole },

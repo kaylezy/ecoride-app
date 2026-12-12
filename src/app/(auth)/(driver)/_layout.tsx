@@ -8,7 +8,7 @@ export default function PassengerLayout() {
       }}
     >
       <Stack.Screen name="driver-role" />
-      <Stack.Screen name="driver-vehicle-inspection" />
+      {/* <Stack.Screen name="driver-vehicle-inspection" /> */}
       <Stack.Screen name="driver-verification" />
       <Stack.Screen name="driver-review-submit" />
     </Stack>

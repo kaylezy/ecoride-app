@@ -212,6 +212,12 @@ const SignupForm = ({ onLogin, selectedRole }: SignupFormProps) => {
           />
         </ScrollView>
 
+         <CustomButton
+            text="Continue"
+            onPress={() => router.push("/(driver-tabs)")}
+            disabled={loading}
+          />
+
         {/* Bottom Button Container */}
         <View style={styles.bottomContainer}>
           <CustomButton

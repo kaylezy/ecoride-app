@@ -50,39 +50,52 @@ export const UpcomingRideCard: React.FC<UpcomingRideCardProps> = ({
             <Text style={styles.stopCity}>{ride.toCity}</Text>
           </View>
         </View>
+        
+<View
+          style={{
+            alignItems: "flex-end",
+            paddingHorizontal: 20,
+            backgroundColor: "transparent",
+            width: "60%",
+          }}
+        >
+          <View style={styles.metaGrid}>
+            <View style={styles.metaItem}>
+              <Text style={styles.metaLabel}>Seats</Text>
+              <Text style={styles.metaValue}>{ride.seats}</Text>
+            </View>
+            <View style={styles.metaItem}>
+              <Text style={styles.metaLabel}>Repeat Ride</Text>
+              <Text style={styles.metaValue}>
+                {ride.repeatRide ? "Yes" : "No"}
+              </Text>
+            </View>
+            <View style={styles.metaItem}>
+              <Text style={styles.metaLabel}>Est Time</Text>
+              <Text style={styles.metaValue}>{ride.estTime}</Text>
+            </View>
+            <View style={styles.metaItem}>
+              <Text style={styles.metaLabel}>Fare fee</Text>
+              <Text style={styles.metaValue}>{ride.fareFee}</Text>
+            </View>
+          </View>
+        </View>
+        
       </View>
-
-      <View style={styles.metaGrid}>
-        <View style={styles.metaItem}>
-          <Text style={styles.metaLabel}>Seats</Text>
-          <Text style={styles.metaValue}>{ride.seats}</Text>
-        </View>
-        <View style={styles.metaItem}>
-          <Text style={styles.metaLabel}>Repeat Ride</Text>
-          <Text style={styles.metaValue}>{ride.repeatRide ? "Yes" : "No"}</Text>
-        </View>
-        <View style={styles.metaItem}>
-          <Text style={styles.metaLabel}>Est Time</Text>
-          <Text style={styles.metaValue}>{ride.estTime}</Text>
-        </View>
-        <View style={styles.metaItem}>
-          <Text style={styles.metaLabel}>Fare fee</Text>
-          <Text style={styles.metaValue}>{ride.fareFee}</Text>
-        </View>
-      </View>
+      
 
       <View style={styles.actionsRow}>
         <TouchableOpacity
           style={styles.secondaryButton}
           onPress={() => onViewDetails?.(ride.id)}
         >
-          <Text style={styles.secondaryButtonText}>View Details</Text>
+          <Text style={styles.secondaryButtonText}>Ride Details</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.primaryButton}
           onPress={() => onSeePassengers?.(ride.id)}
         >
-          <Text style={styles.primaryButtonText}>See Passengers</Text>
+          <Text style={styles.primaryButtonText}>View Bookings</Text>
         </TouchableOpacity>
       </View>
     </View>

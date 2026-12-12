@@ -47,7 +47,7 @@ const QUICK_ACTIONS: WalletQuickAction[] = [
   },
 ];
 
-export default function EarningScreen() {
+export default function EarningsScreen() {
   const router = useRouter();
   const [isBalanceVisible, setIsBalanceVisible] = useState(true);
 
@@ -60,6 +60,7 @@ export default function EarningScreen() {
       <View style={styles.container}>
         <WalletHeader
           onBack={() => router.replace("/(driver-tabs)" as any)}
+          onNotifications={() => router.push("/notifications")}
         />
 
         <ScrollView

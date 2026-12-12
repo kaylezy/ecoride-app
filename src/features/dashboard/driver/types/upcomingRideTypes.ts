@@ -2,6 +2,16 @@ export type UpcomingRideFilter = "all" | "today" | "tomorrow" | "next_week";
 
 export type UpcomingRideStatus = "Confirmed" | "Upcoming" | "Cancelled";
 
+export interface UpcomingRidePassenger {
+  id: string;
+  name: string;
+  pickupTime: string;
+  avatar?: string;
+  phoneNumber?: string;
+  rating?: number;
+  bookingStatus?: "pending" | "confirmed" | "declined";
+}
+
 export interface UpcomingRideItem {
   id: string;
   fromArea: string;
@@ -15,6 +25,14 @@ export interface UpcomingRideItem {
   estTime: string;
   fareFee: string;
   filterTags: UpcomingRideFilter[];
+  departureDate: string;
+  departureTime: string;
+  distance: string;
+  passengersBooked: number;
+  availableSeats: number;
+  cancellationReason?: string;
+  cancellationDetails?: string;
+  passengers: UpcomingRidePassenger[];
 }
 
 export interface UpcomingRideSummary {

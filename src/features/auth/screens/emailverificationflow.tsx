@@ -1,9 +1,20 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { authApi } from "../api/apiClient";
 import EmailVerificationForm from "../components/emailverificationform";
+import VerificationCodeSentModal from "../components/verification-code-sent-modal";
+
+const CODE_EXPIRY_SECONDS = 10 * 60;
 
 const EmailVerificationFlow = () => {
   const router = useRouter();
@@ -16,10 +27,25 @@ const EmailVerificationFlow = () => {
   const selectedRole = params.selectedRole ?? "PASSENGER";
   const password = params.password ?? "";
   const [isVerifying, setIsVerifying] = useState(false);
+  const [isResending, setIsResending] = useState(false);
+  const [secondsRemaining, setSecondsRemaining] = useState(
+    CODE_EXPIRY_SECONDS,
+  );
+  const [showCodeSentModal, setShowCodeSentModal] = useState(false);
+  const [formKey, setFormKey] = useState(0);
+
+  useEffect(() => {
+    if (secondsRemaining === 0) return undefined;
+    const timeout = setTimeout(
+      () => setSecondsRemaining((current) => Math.max(0, current - 1)),
+      1000,
+    );
+    return () => clearTimeout(timeout);
+  }, [secondsRemaining]);
 
   const handleVerify = async (code: string) => {
     if (code.length !== 4) {
-      Alert.alert("Error", "Please enter the full 4-digit code.");
+      Alert.alert("Error", "Please enter the full 4-digit code that was sent to your email.");
       return;
     }
 
@@ -57,14 +83,14 @@ const EmailVerificationFlow = () => {
           }
         }
 
-        Alert.alert(
-          "Success",
-          response.message || "Email verified successfully.",
-        );
-        router.replace({
-          pathname: "/verification-complete",
-          params: { selectedRole },
-        });
+        if (selectedRole.toUpperCase() === "DRIVER") {
+          router.replace("/(auth)/(driver)/driver-verification");
+        } else {
+          router.replace({
+            pathname: "/verification-complete",
+            params: { selectedRole },
+          });
+        }
         return;
       }
 
@@ -73,7 +99,6 @@ const EmailVerificationFlow = () => {
         response.message || "Verification failed.",
       );
     } catch (error: any) {
-      // Log the full error to the console for debugging
       console.error(
         "[EmailVerificationFlow] Verification request failed:",
         error,
@@ -101,95 +126,134 @@ const EmailVerificationFlow = () => {
     }
   };
 
+  const handleResend = async () => {
+    if (isResending || isVerifying) return;
+
+    setIsResending(true);
+    try {
+      const response = await authApi.resendEmailVerificationCode({
+        email: email.toLowerCase(),
+      });
+
+      if (!response.success) {
+        Alert.alert(
+          "Unable to resend code",
+          response.message || "Please try again.",
+        );
+        return;
+      }
+
+      setSecondsRemaining(CODE_EXPIRY_SECONDS);
+      setFormKey((current) => current + 1);
+      setShowCodeSentModal(true);
+    } catch (error: any) {
+      console.error(
+        "[EmailVerificationFlow] Failed to resend verification code:",
+        error,
+      );
+      const message =
+        error.response?.data?.message ||
+        error.message ||
+        "Please try again in a moment.";
+      Alert.alert("Unable to resend code", message);
+    } finally {
+      setIsResending(false);
+    }
+  };
+
+  const closeCodeSentModal = useCallback(
+    () => setShowCodeSentModal(false),
+    [],
+  );
+
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
       <View style={styles.headerRow}>
         <TouchableOpacity
           onPress={() => router.back()}
           style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
         >
           <Text style={styles.backIcon}>‹</Text>
         </TouchableOpacity>
       </View>
 
       <View style={styles.content}>
-        <Text style={styles.title}>Email Verification</Text>
+        <Text style={styles.title}>Verify your Number</Text>
         <Text style={styles.subtitle}>
-          Enter the 4 digit verification code that was sent to you {email}
+          Enter the 4 digit verification code that was sent to {email}.
         </Text>
 
         <EmailVerificationForm
-          email={email}
+          key={formKey}
           onContinue={handleVerify}
-          onResend={() => {
-            Alert.alert(
-              "Info",
-              "Please check your inbox for the latest verification code.",
-            );
-          }}
+          onResend={handleResend}
           loading={isVerifying}
+          resending={isResending}
+          secondsRemaining={secondsRemaining}
         />
-
-        {isVerifying ? (
-          <Text style={styles.loadingText}>Verifying...</Text>
-        ) : null}
       </View>
-    </View>
+
+      <VerificationCodeSentModal
+        visible={showCodeSentModal}
+        email={email}
+        onClose={closeCodeSentModal}
+      />
+    </KeyboardAvoidingView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingTop: 16,
     backgroundColor: "#FFFFFF",
   },
   headerRow: {
+    height: 42,
     flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 24,
+    alignItems: "flex-start",
   },
   backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#FFF",
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: "#FFFFFF",
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#c7c6c6",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 4,
+    borderColor: "#E5E7EB",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    elevation: 2,
   },
   backIcon: {
-    fontSize: 36,
+    fontSize: 30,
+    lineHeight: 32,
     color: "#111827",
   },
   content: {
     flex: 1,
-    marginTop: 20,
+    paddingTop: 8,
   },
   title: {
     fontFamily: "semibold",
-    fontSize: 28,
+    fontSize: 24,
     color: "#111827",
-    marginBottom: 10,
+    marginBottom: 8,
   },
   subtitle: {
     fontFamily: "regular",
-    fontSize: 16,
-    color: "#4B5563",
-    lineHeight: 24,
-    marginBottom: 40,
-  },
-  loadingText: {
-    marginTop: 12,
-    textAlign: "center",
-    color: "#34A853",
-    fontFamily: "medium",
+    fontSize: 14,
+    lineHeight: 15,
+    color: "#374151",
   },
 });
 

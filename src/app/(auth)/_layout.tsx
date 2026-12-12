@@ -17,6 +17,7 @@ export default function AuthLayout() {
       <Stack.Screen name="verification" />
       <Stack.Screen name="verification-complete" />
       <Stack.Screen name="choose-role" />
+      <Stack.Screen name="driver-auth" />
     </Stack>
   );
 }
