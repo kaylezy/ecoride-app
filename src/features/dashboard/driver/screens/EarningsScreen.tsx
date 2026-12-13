@@ -41,8 +41,8 @@ const QUICK_ACTIONS: WalletQuickAction[] = [
     icon: "time-outline",
   },
   {
-    id: "earning-summary",
-    title: "Earning Summary",
+    id: "earning-goal",
+    title: "Earnings Goal",
     icon: "document-text-outline",
   },
 ];
@@ -76,7 +76,7 @@ export default function EarningsScreen() {
           <WalletActionGrid
             onAddMoney={() => notifySoon("Add Money")}
             onWithdraw={() => notifySoon("Withdraw")}
-            onEarning={() => notifySoon("Earning")}
+            onEarning={() => router.push("/earning-summary")}
           />
 
           <WalletAccountList
@@ -88,10 +88,10 @@ export default function EarningsScreen() {
             actions={QUICK_ACTIONS}
             onPressAction={(actionId) => {
               if (actionId === "transaction-history") {
-                notifySoon("Transaction History");
+                router.push("/transaction-history");
                 return;
               }
-              notifySoon("Earning Summary");
+              router.push("/earning-goal");
             }}
           />
         </ScrollView>

@@ -1,6 +1,10 @@
-import { useFocusEffect, useRouter } from "expo-router";
+import {
+  useFocusEffect,
+  useLocalSearchParams,
+  useRouter,
+} from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { FlatList, StyleSheet, Text, View } from "react-native";
+import { Alert, FlatList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { UpcomingRideCard } from "../components/upcoming-ride-card";
 import { UpcomingRideFilterTabs } from "../components/upcoming-ride-filter-tabs";
@@ -8,28 +12,63 @@ import { UpcomingRideHeader } from "../components/upcoming-ride-header";
 import { UpcomingRideSummaryCard } from "../components/upcoming-ride-summary-card";
 import {
   getUpcomingRides,
+  loadCreatedUpcomingRides,
   UPCOMING_RIDE_SUMMARY,
 } from "../data/upcomingRides";
 import { UpcomingRideFilter } from "../types/upcomingRideTypes";
 
 export default function UpcomingRideScreen() {
   const router = useRouter();
+  const { rideId } = useLocalSearchParams<{
+    rideId?: string | string[];
+  }>();
+  const selectedRideId = Array.isArray(rideId) ? rideId[0] : rideId;
   const [activeFilter, setActiveFilter] =
     useState<UpcomingRideFilter>("all");
   const [rides, setRides] = useState(getUpcomingRides);
 
   useFocusEffect(
     useCallback(() => {
-      setRides(getUpcomingRides());
-    }, []),
+      let isActive = true;
+      if (selectedRideId) setActiveFilter("all");
+      const refreshRides = async () => {
+        try {
+          await loadCreatedUpcomingRides();
+          if (isActive) setRides(getUpcomingRides());
+        } catch (error) {
+          console.error("[UpcomingRideScreen] Failed to load created rides:", error);
+          if (isActive) {
+            setRides(getUpcomingRides());
+            Alert.alert(
+              "Rides unavailable",
+              "Created rides could not be loaded. Please try again.",
+            );
+          }
+        }
+      };
+
+      refreshRides();
+      return () => {
+        isActive = false;
+      };
+    }, [selectedRideId]),
   );
 
   const filteredRides = useMemo(() => {
-    if (activeFilter === "all") return rides;
-    return rides.filter((ride) =>
-      ride.filterTags.includes(activeFilter),
+    const activeRides = rides.filter((ride) => ride.status !== "Completed");
+    const filtered =
+      activeFilter === "all"
+        ? activeRides
+        : activeRides.filter((ride) =>
+            ride.filterTags.includes(activeFilter),
+          );
+    if (!selectedRideId) return filtered;
+    return [...filtered].sort(
+      (left, right) =>
+        Number(right.id === selectedRideId) -
+        Number(left.id === selectedRideId),
     );
-  }, [activeFilter, rides]);
+  }, [activeFilter, rides, selectedRideId]);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>

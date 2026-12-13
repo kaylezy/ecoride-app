@@ -22,17 +22,18 @@ export default function DriverLoginScreen() {
   const [loading, setLoading] = useState(false);
 
   const handleLogin = async (
-    driverId: string,
+    identifier: string,
     password: string,
     rememberMe: boolean,
   ) => {
     setLoading(true);
     try {
-      const response = await driverAuthApi.login({ driverId, password });
+      const response = await driverAuthApi.login({ identifier, password });
       if (!response.success) {
         Alert.alert(
           "Login failed",
-          response.message || "Check your Driver's ID and password.",
+          response.message ||
+            "Check your email, phone number or Driver ID and password.",
         );
         return;
       }
@@ -61,7 +62,7 @@ export default function DriverLoginScreen() {
         JSON.stringify({ ...user, role: "DRIVER" }),
       );
       if (rememberMe) {
-        await AsyncStorage.setItem("rememberedDriverId", driverId);
+        await AsyncStorage.setItem("rememberedDriverId", identifier);
       } else {
         await AsyncStorage.removeItem("rememberedDriverId");
       }

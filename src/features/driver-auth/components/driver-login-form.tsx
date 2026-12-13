@@ -14,7 +14,7 @@ import { DriverAuthInput } from "./driver-auth-input";
 
 interface DriverLoginFormProps {
   onLogin: (
-    driverId: string,
+    identifier: string,
     password: string,
     rememberMe: boolean,
   ) => Promise<void>;
@@ -29,7 +29,7 @@ export function DriverLoginForm({
   onSignup,
   loading,
 }: DriverLoginFormProps) {
-  const [driverId, setDriverId] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
 
@@ -38,7 +38,7 @@ export function DriverLoginForm({
       try {
         const savedDriverId = await AsyncStorage.getItem("rememberedDriverId");
         if (savedDriverId) {
-          setDriverId(savedDriverId);
+          setIdentifier(savedDriverId);
           setRememberMe(true);
         }
       } catch (error) {
@@ -53,24 +53,24 @@ export function DriverLoginForm({
   }, []);
 
   const handleSubmit = async () => {
-    if (!driverId.trim() || !password) {
+    if (!identifier.trim() || !password) {
       Alert.alert(
         "Missing information",
-        "Enter your Driver's ID and password.",
+        "Enter your email, phone number or Driver ID and password.",
       );
       return;
     }
-    await onLogin(driverId.trim(), password, rememberMe);
+    await onLogin(identifier.trim(), password, rememberMe);
   };
 
   return (
     <ScrollView style={styles.form}>
       <DriverAuthInput
-        label="Driver's ID"
-        placeholder="Enter id"
-        value={driverId}
-        onChangeText={setDriverId}
-        autoCapitalize="characters"
+        label="Email, phone number or Driver ID"
+        placeholder="Enter email, phone number or Driver ID"
+        value={identifier}
+        onChangeText={setIdentifier}
+        autoCapitalize="none"
         autoComplete="username"
       />
       <DriverAuthInput

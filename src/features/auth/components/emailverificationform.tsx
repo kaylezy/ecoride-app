@@ -1,5 +1,3 @@
-
-import { router } from "expo-router";
 import { useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -119,9 +117,7 @@ const EmailVerificationForm = ({
           )}
         </TouchableOpacity>
 
-
-
-{/* Delete for later */}
+        {/* Delete for later
 <TouchableOpacity
             style={[styles.verifyButton, loading && styles.disabledButton]}
             onPress={() =>
@@ -132,7 +128,7 @@ const EmailVerificationForm = ({
             <Text >
               Preview Driver Verification
             </Text>
-          </TouchableOpacity>
+          </TouchableOpacity> */}
 
         <View style={styles.resendRow}>
           <Text style={styles.resendText}>Didn&apos;t receive code? </Text>

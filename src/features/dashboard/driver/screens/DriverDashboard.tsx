@@ -10,6 +10,15 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  getUpcomingRides,
+  loadCreatedUpcomingRides,
+} from "../data/upcomingRides";
+import {
+  EMPTY_DRIVER_DASHBOARD_ACTIVITY,
+  loadDriverDashboardActivity,
+} from "../data/driverDashboardActivity";
+import { UpcomingRideItem } from "../types/upcomingRideTypes";
 
 const getGreeting = () => {
   const hour = new Date().getHours();
@@ -26,25 +35,15 @@ const getDisplayName = (user: any) => {
   return "there";
 };
 
-interface DashboardActivity {
-  active: boolean;
-  earnings: number;
-  totalRides: number;
-  completedRides: number;
-}
-
-const EMPTY_ACTIVITY: DashboardActivity = {
-  active: false,
-  earnings: 0,
-  totalRides: 0,
-  completedRides: 0,
-};
-
 export default function DriverDashboard() {
   const router = useRouter();
   const [displayName, setDisplayName] = useState("there");
   const [greeting, setGreeting] = useState(getGreeting());
-  const [activity, setActivity] = useState<DashboardActivity>(EMPTY_ACTIVITY);
+  const [activity, setActivity] = useState(
+    EMPTY_DRIVER_DASHBOARD_ACTIVITY,
+  );
+  const [upcomingRides, setUpcomingRides] =
+    useState<UpcomingRideItem[]>(getUpcomingRides);
 
   const loadDashboard = useCallback(async () => {
     setGreeting(getGreeting());
@@ -55,13 +54,18 @@ export default function DriverDashboard() {
         setDisplayName(getDisplayName(parsedUser));
       }
 
-      const savedActivity = await AsyncStorage.getItem(
-        "driverDashboardActivity",
-      );
-      setActivity(savedActivity ? JSON.parse(savedActivity) : EMPTY_ACTIVITY);
+      setActivity(await loadDriverDashboardActivity());
     } catch (error) {
       console.error("[DriverDashboard] Failed to load dashboard:", error);
-      setActivity(EMPTY_ACTIVITY);
+      setActivity(EMPTY_DRIVER_DASHBOARD_ACTIVITY);
+    }
+
+    try {
+      await loadCreatedUpcomingRides();
+      setUpcomingRides(getUpcomingRides());
+    } catch (error) {
+      console.error("[DriverDashboard] Failed to load created rides:", error);
+      setUpcomingRides(getUpcomingRides());
     }
   }, []);
 
@@ -73,6 +77,20 @@ export default function DriverDashboard() {
 
   const formatEarnings = (amount: number) =>
     `₦${amount.toLocaleString("en-NG")}`;
+  const dashboardUpcomingRides = upcomingRides.filter(
+    (ride) => ride.status === "Upcoming",
+  );
+  const activeRide =
+    (activity.activeRideId
+      ? upcomingRides.find((ride) => ride.id === activity.activeRideId)
+      : undefined) ??
+    upcomingRides.find((ride) => ride.id === "1") ??
+    upcomingRides[0];
+  const activeRideEarning = activeRide
+    ? `₦${(
+        Number(activeRide.fareFee.replace(/[^\d]/g, "")) * activeRide.seats
+      ).toLocaleString("en-NG")}`
+    : "₦4,800";
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
@@ -181,32 +199,53 @@ export default function DriverDashboard() {
                   </View>
                   <View style={styles.routeText}>
                     <View>
-                      <Text style={styles.routeTitle}>Lekki Phase 1</Text>
-                      <Text style={styles.routeCity}>Lagos</Text>
+                      <Text style={styles.routeTitle}>
+                        {activeRide?.fromArea ?? "Lekki Phase 1"}
+                      </Text>
+                      <Text style={styles.routeCity}>
+                        {activeRide?.fromCity ?? "Lagos"}
+                      </Text>
                     </View>
                     <View>
-                      <Text style={styles.routeTitle}>Victoria Island</Text>
-                      <Text style={styles.routeCity}>Lagos</Text>
+                      <Text style={styles.routeTitle}>
+                        {activeRide?.toArea ?? "Victoria Island"}
+                      </Text>
+                      <Text style={styles.routeCity}>
+                        {activeRide?.toCity ?? "Lagos"}
+                      </Text>
                     </View>
                   </View>
                   <View style={styles.rideMeta}>
                     <View>
                       <Text style={styles.metaLabel}>Departure</Text>
-                      <Text style={styles.metaValue}>07:30 AM</Text>
+                      <Text style={styles.metaValue}>
+                        {activeRide?.departureTime ?? "07:30 AM"}
+                      </Text>
                     </View>
                     <View>
                       <Text style={styles.metaLabel}>Passenger</Text>
-                      <Text style={styles.metaValue}>3/4</Text>
+                      <Text style={styles.metaValue}>
+                        {activeRide
+                          ? `${activeRide.passengersBooked}/${activeRide.seats}`
+                          : "3/4"}
+                      </Text>
                     </View>
                     <View>
                       <Text style={styles.metaLabel}>Est. earning</Text>
-                      <Text style={styles.metaValueBold}>₦4,800</Text>
+                      <Text style={styles.metaValueBold}>
+                        {activeRideEarning}
+                      </Text>
                     </View>
                   </View>
                 </View>
                 <TouchableOpacity
                   style={styles.viewRideButton}
-                  onPress={() => router.push("/(driver-tabs)/ride" as any)}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/ride-in-progress",
+                      params: { rideId: activeRide?.id ?? "1" },
+                    })
+                  }
                 >
                   <Text style={styles.viewRideText}>View Ride</Text>
                 </TouchableOpacity>
@@ -222,21 +261,23 @@ export default function DriverDashboard() {
                   <Text style={styles.seeAll}>See all &gt;</Text>
                 </TouchableOpacity>
               </View>
-              {[
-                { time: "09:42 AM", passengers: 2, status: "Upcoming" },
-                { time: "10:32 AM", passengers: 4, status: "Upcoming" },
-              ].map((ride, index) => (
+              {dashboardUpcomingRides.map((ride) => (
                 <TouchableOpacity
-                  key={index}
+                  key={ride.id}
                   style={styles.upcomingCard}
-                  onPress={() => router.push("/(driver-tabs)/ride" as any)}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/(driver-tabs)/ride",
+                      params: { rideId: ride.id },
+                    } as any)
+                  }
                 >
-                  <View>
-                    <Text style={styles.upcomingRoute}>
-                      Lekki Phase 1 → V.I Lagos
+                  <View style={styles.upcomingDetails}>
+                    <Text style={styles.upcomingRoute} numberOfLines={1}>
+                      {ride.fromArea} → {ride.toArea}
                     </Text>
-                    <Text style={styles.upcomingMeta}>
-                      {ride.time} • {ride.passengers} Passenger
+                    <Text style={styles.upcomingMeta} numberOfLines={1}>
+                      {ride.departureDate} • {ride.departureTime}
                     </Text>
                   </View>
                   <View style={styles.upcomingBadge}>
@@ -244,6 +285,11 @@ export default function DriverDashboard() {
                   </View>
                 </TouchableOpacity>
               ))}
+              {dashboardUpcomingRides.length === 0 && (
+                <Text style={styles.emptyUpcomingText}>
+                  No upcoming rides scheduled.
+                </Text>
+              )}
             </View>
 
             <View style={styles.section}>
@@ -333,7 +379,7 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     marginBottom: 12,
   },
-  greeting: { fontFamily: "regular", fontSize: 11, color: "#6B7280" },
+  greeting: { fontFamily: "bold", fontSize: 14, color: "#6B7280" },
   name: { fontFamily: "bold", fontSize: 20, color: "#111827", marginTop: 1 },
   notificationButton: {
     width: 38,
@@ -596,21 +642,29 @@ const styles = StyleSheet.create({
   },
   viewRideText: { fontFamily: "semibold", fontSize: 14, color: "#FFFFFF" },
   upcomingCard: {
-    height: 54,
+    minHeight: 54,
     backgroundColor: "#FFFFFF",
     borderRadius: 10,
     paddingHorizontal: 10,
+    paddingVertical: 8,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 7,
   },
+  upcomingDetails: { flex: 1, marginRight: 8 },
   upcomingRoute: { fontFamily: "semibold", fontSize: 14, color: "#111827" },
   upcomingMeta: {
     fontFamily: "regular",
     fontSize: 14,
     color: "#9CA3AF",
     marginTop: 4,
+  },
+  emptyUpcomingText: {
+    fontFamily: "regular",
+    fontSize: 14,
+    color: "#9CA3AF",
+    paddingVertical: 10,
   },
   upcomingBadge: {
     backgroundColor: "#E7F4EA",

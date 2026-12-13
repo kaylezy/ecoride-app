@@ -3,6 +3,10 @@ import * as ImagePicker from "expo-image-picker";
 import { Href, useRouter } from "expo-router";
 import { useState } from "react";
 import {
+  DriverDocument,
+  saveDriverDocuments,
+} from "../../../lib/driverDocuments";
+import {
   Alert,
   Modal,
   ScrollView,
@@ -30,7 +34,7 @@ const documentOrder: DocumentType[] = [
 
 const documentLabels: Record<DocumentType, string> = {
   "vehicle-license": "Vehicle License",
-  "proof-of-ownership": "Proof of Ownership",
+  "proof-of-ownership": "Vehicle Registration",
   "road-worthiness": "Road Worthiness",
   insurance: "Insurance Certificate",
 };
@@ -203,7 +207,7 @@ const DriverVerificationFlow = () => {
       : `${megabytes.toFixed(1)} MB`;
   };
 
-  const handleContinue = () => {
+  const handleContinue = async () => {
     if (completedCount < 3) {
       Alert.alert(
         "Incomplete Verification",
@@ -211,7 +215,53 @@ const DriverVerificationFlow = () => {
       );
       return;
     }
-    router.push("/(auth)/(driver)/driver-application-submitted" as Href);
+
+    const driverDocuments: DriverDocument[] = [
+      {
+        id: "drivers-license",
+        title: "Driver's License",
+        status: "pending",
+        fileUris: [driverLicenseFrontUri, driverLicenseBackUri].filter(
+          (uri): uri is string => Boolean(uri),
+        ),
+      },
+      {
+        id: "vehicle-registration",
+        title: "Vehicle Registration",
+        status: "pending",
+        fileUris: documents["proof-of-ownership"]?.uri
+          ? [documents["proof-of-ownership"].uri]
+          : [],
+      },
+      {
+        id: "insurance-certificate",
+        title: "Insurance Certificate",
+        status: "pending",
+        fileUris: documents.insurance?.uri ? [documents.insurance.uri] : [],
+      },
+      {
+        id: "road-worthiness",
+        title: "Road Worthiness",
+        status: "pending",
+        fileUris: documents["road-worthiness"]?.uri
+          ? [documents["road-worthiness"].uri]
+          : [],
+      },
+    ];
+
+    try {
+      await saveDriverDocuments(driverDocuments);
+      router.push("/(auth)/(driver)/driver-application-submitted" as Href);
+    } catch (error) {
+      console.error(
+        "[DriverVerificationFlow] Failed to save driver documents:",
+        error,
+      );
+      Alert.alert(
+        "Documents not saved",
+        "Your uploaded documents could not be saved. Please try again.",
+      );
+    }
   };
 
   const uploadedVehicleCount = Object.values(documents).filter(Boolean).length;

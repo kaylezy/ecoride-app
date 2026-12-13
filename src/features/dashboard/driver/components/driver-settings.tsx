@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
+  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -67,8 +68,13 @@ const DriverSettings: React.FC<DriverSettingsProps> = ({ onBack }) => {
   };
 
   const handleLogout = async () => {
-    await AsyncStorage.multiRemove(["userToken", "userData"]);
-    router.replace("/login");
+    try {
+      await AsyncStorage.multiRemove(["userToken", "userData"]);
+      router.replace("/driver-auth/login");
+    } catch (error) {
+      console.error("[DriverSettings] Failed to log out:", error);
+      Alert.alert("Unable to log out", "Please try again.");
+    }
   };
 
   return (

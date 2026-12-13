@@ -54,12 +54,13 @@ export function DriverSignupForm({ onLogin }: DriverSignupFormProps) {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSignup = async () => {
     const normalizedEmail = email.trim().toLowerCase();
     const digits = phone.replace(/\D/g, "");
-    if (!normalizedEmail || !digits || !password) {
+    if (!normalizedEmail || !digits || !password || !confirmPassword) {
       Alert.alert("Missing information", "Complete all fields to continue.");
       return;
     }
@@ -71,6 +72,10 @@ export function DriverSignupForm({ onLogin }: DriverSignupFormProps) {
       Alert.alert("Invalid phone number", "Enter a valid phone number.");
       return;
     }
+    if (password !== confirmPassword) {
+      Alert.alert("Password mismatch", "Please confirm your Passwords again.");
+      return;
+    }
 
     const phoneNumber = digits.startsWith("0") ? digits : `0${digits}`;
     setLoading(true);
@@ -79,6 +84,7 @@ export function DriverSignupForm({ onLogin }: DriverSignupFormProps) {
         email: normalizedEmail,
         phoneNumber,
         password,
+        confirmPassword,
         role: "DRIVER",
       });
 
@@ -96,6 +102,7 @@ export function DriverSignupForm({ onLogin }: DriverSignupFormProps) {
           email: normalizedEmail,
           selectedRole: "DRIVER",
           password,
+          confirmPassword,
         },
       });
     } catch (error: unknown) {
@@ -158,6 +165,15 @@ export function DriverSignupForm({ onLogin }: DriverSignupFormProps) {
           autoComplete="new-password"
         />
 
+        <DriverAuthInput
+          label="Confirm Password"
+          placeholder="Enter confirm password"
+          value={confirmPassword}
+          onChangeText={setConfirmPassword}
+          password
+          autoComplete="new-password"
+        />
+
         <Text style={styles.terms}>
           By signing up, you agree to our Terms &amp; Conditions, acknowledge
           our {"\n"}
@@ -176,7 +192,7 @@ export function DriverSignupForm({ onLogin }: DriverSignupFormProps) {
         </TouchableOpacity>
 
         {/* Delete for later */}
-        <TouchableOpacity
+        {/* <TouchableOpacity
           style={[styles.submitButton, loading && styles.disabledButton]}
           // onPress={() => router.push("/email-verification")}
           onPress={() => router.push("/(driver-tabs)")}
@@ -186,7 +202,7 @@ export function DriverSignupForm({ onLogin }: DriverSignupFormProps) {
           <Text style={styles.submitButtonText}>
             {loading ? "Creating account..." : "Verify email"}
           </Text>
-        </TouchableOpacity>
+        </TouchableOpacity> */}
 
         <View style={styles.switchRow}>
           <Text style={styles.switchText}>Already have an account?</Text>

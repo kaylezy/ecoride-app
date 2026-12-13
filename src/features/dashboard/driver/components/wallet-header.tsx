@@ -2,12 +2,12 @@ import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
-interface EarningsHeaderProps {
+interface WalletHeaderProps {
   onBack: () => void;
   onNotifications?: () => void;
 }
 
-export const WalletHeader: React.FC<EarningsHeaderProps> = ({
+export const WalletHeader: React.FC<WalletHeaderProps> = ({
   onBack,
   onNotifications,
 }) => {
@@ -17,7 +17,7 @@ export const WalletHeader: React.FC<EarningsHeaderProps> = ({
         <Ionicons name="chevron-back" size={22} color="#111827" />
       </TouchableOpacity>
 
-      <Text style={styles.title}>Earnings</Text>
+      <Text style={styles.title}>Wallet</Text>
 
       <TouchableOpacity
         style={styles.iconButton}

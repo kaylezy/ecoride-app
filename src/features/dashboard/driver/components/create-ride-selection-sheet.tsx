@@ -2,6 +2,7 @@ import React from "react";
 import {
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -41,28 +42,34 @@ export const CreateRideSelectionSheet: React.FC<
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
           <Text style={styles.title}>{title}</Text>
-          {options.map((option) => {
-            const isSelected = multiSelect
-              ? multiSelectValues.includes(option.value)
-              : selectedValue === option.value;
+          <ScrollView
+            style={styles.optionsList}
+            showsVerticalScrollIndicator={false}
+            nestedScrollEnabled
+          >
+            {options.map((option) => {
+              const isSelected = multiSelect
+                ? multiSelectValues.includes(option.value)
+                : selectedValue === option.value;
 
-            return (
-              <TouchableOpacity
-                key={option.value}
-                style={[styles.option, isSelected && styles.optionSelected]}
-                onPress={() => onSelect(option.value)}
-              >
-                <Text
-                  style={[
-                    styles.optionText,
-                    isSelected && styles.optionTextSelected,
-                  ]}
+              return (
+                <TouchableOpacity
+                  key={option.value}
+                  style={[styles.option, isSelected && styles.optionSelected]}
+                  onPress={() => onSelect(option.value)}
                 >
-                  {option.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+                  <Text
+                    style={[
+                      styles.optionText,
+                      isSelected && styles.optionTextSelected,
+                    ]}
+                  >
+                    {option.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
 
           {multiSelect ? (
             <TouchableOpacity style={styles.doneButton} onPress={onClose}>
@@ -82,6 +89,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   sheet: {
+    maxHeight: "85%",
     backgroundColor: "#FFFFFF",
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
@@ -94,6 +102,9 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: "#111827",
     marginBottom: 16,
+  },
+  optionsList: {
+    maxHeight: "60%",
   },
   option: {
     paddingVertical: 14,

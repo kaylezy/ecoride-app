@@ -43,11 +43,15 @@ export const UpcomingRideCard: React.FC<UpcomingRideCardProps> = ({
         <View style={styles.routeTextColumn}>
           <View style={styles.stopBlock}>
             <Text style={styles.stopArea}>{ride.fromArea}</Text>
-            <Text style={styles.stopCity}>{ride.fromCity}</Text>
+            {ride.fromCity ? (
+              <Text style={styles.stopCity}>{ride.fromCity}</Text>
+            ) : null}
           </View>
           <View style={styles.stopBlock}>
             <Text style={styles.stopArea}>{ride.toArea}</Text>
-            <Text style={styles.stopCity}>{ride.toCity}</Text>
+            {ride.toCity ? (
+              <Text style={styles.stopCity}>{ride.toCity}</Text>
+            ) : null}
           </View>
         </View>
         

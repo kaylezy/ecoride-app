@@ -1,7 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useMemo } from "react";
 import {
+  useFocusEffect,
+  useLocalSearchParams,
+  useRouter,
+} from "expo-router";
+import { useCallback, useMemo, useState } from "react";
+import {
+  ActivityIndicator,
   Alert,
   Image,
   Linking,
@@ -13,29 +18,113 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getRideRequests, updateRideRequestStatus } from "../data/rideBookings";
-import { UPCOMING_RIDES } from "../data/upcomingRides";
+import {
+  getUpcomingRides,
+  loadCreatedUpcomingRides,
+  UPCOMING_RIDES,
+} from "../data/upcomingRides";
+import {
+  UpcomingRideItem,
+  UpcomingRidePassenger,
+} from "../types/upcomingRideTypes";
 import { RideRequestStatus } from "../types/rideRequestTypes";
 
 export default function PassengerBookingDetailsScreen() {
   const router = useRouter();
-  const { requestId } = useLocalSearchParams<{
+  const { requestId, rideId, passengerId, context } = useLocalSearchParams<{
     requestId?: string | string[];
+    rideId?: string | string[];
+    passengerId?: string | string[];
+    context?: string | string[];
   }>();
   const selectedRequestId = Array.isArray(requestId)
     ? requestId[0]
     : requestId;
+  const selectedRideId = Array.isArray(rideId) ? rideId[0] : rideId;
+  const selectedPassengerId = Array.isArray(passengerId)
+    ? passengerId[0]
+    : passengerId;
+  const pageContext = Array.isArray(context) ? context[0] : context;
+  const isOngoingTrip = pageContext === "ongoing";
   const request = useMemo(
     () =>
       getRideRequests().find((item) => item.id === selectedRequestId) ?? null,
     [selectedRequestId],
   );
-  const ride = useMemo(
+  const [ongoingDetails, setOngoingDetails] = useState<{
+    ride: UpcomingRideItem;
+    passenger: UpcomingRidePassenger;
+  } | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!isOngoingTrip) {
+        setLoading(false);
+        return;
+      }
+
+      let isCurrent = true;
+      const loadOngoingPassenger = async () => {
+        setLoading(true);
+        try {
+          await loadCreatedUpcomingRides();
+          const ongoingRide =
+            getUpcomingRides().find(
+              (item) => item.id === selectedRideId,
+            ) ?? null;
+          const passenger =
+            ongoingRide?.passengers.find(
+              (item) => item.id === selectedPassengerId,
+            ) ?? null;
+
+          if (isCurrent) {
+            setOngoingDetails(
+              ongoingRide && passenger ? { ride: ongoingRide, passenger } : null,
+            );
+          }
+        } catch (error) {
+          console.error(
+            "[PassengerBookingDetailsScreen] Failed to load ongoing passenger:",
+            error,
+          );
+          if (isCurrent) {
+            setOngoingDetails(null);
+            Alert.alert(
+              "Passenger details unavailable",
+              "Passenger details could not be loaded. Please try again.",
+            );
+          }
+        } finally {
+          if (isCurrent) setLoading(false);
+        }
+      };
+
+      loadOngoingPassenger();
+      return () => {
+        isCurrent = false;
+      };
+    }, [isOngoingTrip, selectedPassengerId, selectedRideId]),
+  );
+
+  const bookingRide = useMemo(
     () => UPCOMING_RIDES.find((item) => item.id === request?.rideId) ?? null,
     [request?.rideId],
   );
+  const ride = isOngoingTrip ? ongoingDetails?.ride ?? null : bookingRide;
+  const ongoingPassenger = isOngoingTrip ? ongoingDetails?.passenger : null;
+  const passengerName = ongoingPassenger?.name ?? request?.passengerName;
+  const passengerAvatar = ongoingPassenger?.avatar ?? request?.avatar;
+  const passengerPhone = ongoingPassenger?.phoneNumber ?? request?.phoneNumber;
+  const pickupTime = ongoingPassenger?.pickupTime ?? request?.departureTime;
+  const passengerCount = ongoingPassenger ? 1 : request?.passengerCount;
+  const fare = ride?.fareFee ?? request?.fare;
+  const departureDate = ride?.departureDate ?? request?.departureDate;
+  const departureTime = pickupTime ?? ride?.departureTime;
+  const repeatRide = ride?.repeatRide ?? request?.repeatRide ?? false;
 
   const contactPassenger = async (method: "call" | "message") => {
-    if (!request?.phoneNumber) {
+    if (!passengerPhone) {
       Alert.alert(
         "Contact unavailable",
         "This passenger has not added a phone number.",
@@ -43,7 +132,7 @@ export default function PassengerBookingDetailsScreen() {
       return;
     }
 
-    const url = `${method === "call" ? "tel" : "sms"}:${request.phoneNumber}`;
+    const url = `${method === "call" ? "tel" : "sms"}:${passengerPhone}`;
     try {
       await Linking.openURL(url);
     } catch (error) {
@@ -53,7 +142,7 @@ export default function PassengerBookingDetailsScreen() {
   };
 
   const updateStatus = (status: RideRequestStatus) => {
-    if (!request) return;
+    if (!request || isOngoingTrip) return;
     updateRideRequestStatus(request.id, status);
     if (status === "confirmed") {
       router.push({
@@ -65,7 +154,54 @@ export default function PassengerBookingDetailsScreen() {
     router.back();
   };
 
-  if (!request || !ride) {
+  const openReportPassenger = () => {
+    if (!selectedRideId || !selectedPassengerId) {
+      Alert.alert(
+        "Report unavailable",
+        "Ride and passenger details could not be found.",
+      );
+      return;
+    }
+
+    router.push({
+      pathname: "/report-passenger",
+      params: {
+        rideId: selectedRideId,
+        passengerId: selectedPassengerId,
+      },
+    });
+  };
+
+  if (isOngoingTrip && loading) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
+        <View style={styles.header}>
+          <TouchableOpacity
+            style={styles.iconButton}
+            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+          >
+            <Ionicons name="chevron-back" size={22} color="#111827" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Passenger Details</Text>
+          <TouchableOpacity
+            style={styles.iconButton}
+            onPress={() => router.push("/notifications")}
+            accessibilityRole="button"
+            accessibilityLabel="Notifications"
+          >
+            <Ionicons name="notifications-outline" size={19} color="#34A853" />
+          </TouchableOpacity>
+        </View>
+        <View style={styles.loading}>
+          <ActivityIndicator size="small" color="#34A853" />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if ((!isOngoingTrip && !request) || !ride || !passengerName) {
     return (
       <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
         <View style={styles.header}>
@@ -126,15 +262,15 @@ export default function PassengerBookingDetailsScreen() {
           <View style={styles.profileCard}>
             <Image
               source={
-                request.avatar
-                  ? { uri: request.avatar }
+                passengerAvatar
+                  ? { uri: passengerAvatar }
                   : require("../../../../../assets/images/passenger.png")
               }
               style={styles.avatar}
             />
             <View style={styles.profileInfo}>
               <View style={styles.nameRow}>
-                <Text style={styles.passengerName}>{request.passengerName}</Text>
+                <Text style={styles.passengerName}>{passengerName}</Text>
                 <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
               </View>
               <TouchableOpacity
@@ -206,17 +342,16 @@ export default function PassengerBookingDetailsScreen() {
               <View style={styles.statCard}>
                 <Ionicons name="people" size={15} color="#111827" />
                 <Text style={styles.statValue}>
-                  {request.passengerCount}{" "}
-                  {request.passengerCount === 1 ? "seat" : "seats"}
+                  {passengerCount} {passengerCount === 1 ? "seat" : "seats"}
                 </Text>
               </View>
               <View style={styles.statCard}>
-                <Text style={styles.statValue}>{request.fare}</Text>
+                <Text style={styles.statValue}>{fare}</Text>
                 <Text style={styles.statCaption}>Fare/Seat</Text>
               </View>
               <View style={styles.statCard}>
-                <Text style={styles.statValue}>{request.departureTime}</Text>
-                <Text style={styles.statCaption}>{request.departureDate}</Text>
+                <Text style={styles.statValue}>{departureTime}</Text>
+                <Text style={styles.statCaption}>{departureDate}</Text>
               </View>
             </View>
           </View>
@@ -232,17 +367,19 @@ export default function PassengerBookingDetailsScreen() {
                     color="#9CA3AF"
                   />
                 </View>
-                <Text style={styles.rideTypeText}>One-way</Text>
+                <Text style={styles.rideTypeText}>
+                  {repeatRide ? "Repeat ride" : "One-way"}
+                </Text>
                 <View
                   style={[
                     styles.toggleTrack,
-                    styles.toggleTrackActive,
+                    !repeatRide && styles.toggleTrackActive,
                   ]}
                 >
                   <View
                     style={[
                       styles.toggleThumb,
-                      styles.toggleThumbActive,
+                      !repeatRide && styles.toggleThumbActive,
                     ]}
                   />
                 </View>
@@ -261,7 +398,17 @@ export default function PassengerBookingDetailsScreen() {
           </View>
         </ScrollView>
 
-        {request.status === "pending" && (
+        {isOngoingTrip ? (
+          <View style={styles.footer}>
+            <TouchableOpacity
+              style={[styles.footerButton, styles.declineButton]}
+              onPress={openReportPassenger}
+              accessibilityRole="button"
+            >
+              <Text style={styles.declineText}>Report passenger</Text>
+            </TouchableOpacity>
+          </View>
+        ) : request?.status === "pending" ? (
           <View style={styles.footer}>
             <TouchableOpacity
               style={[styles.footerButton, styles.declineButton]}
@@ -278,7 +425,7 @@ export default function PassengerBookingDetailsScreen() {
               <Text style={styles.acceptText}>Accept</Text>
             </TouchableOpacity>
           </View>
-        )}
+        ) : null}
       </View>
     </SafeAreaView>
   );
@@ -493,6 +640,7 @@ const styles = StyleSheet.create({
   declineText: { fontFamily: "semibold", fontSize: 14, color: "#F04452" },
   acceptText: { fontFamily: "semibold", fontSize: 14, color: "#FFFFFF" },
   notFound: { flex: 1, alignItems: "center", justifyContent: "center" },
+  loading: { flex: 1, alignItems: "center", justifyContent: "center" },
   notFoundText: {
     fontFamily: "medium",
     fontSize: 14,

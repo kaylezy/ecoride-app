@@ -1,6 +1,10 @@
 export type UpcomingRideFilter = "all" | "today" | "tomorrow" | "next_week";
 
-export type UpcomingRideStatus = "Confirmed" | "Upcoming" | "Cancelled";
+export type UpcomingRideStatus =
+  | "Confirmed"
+  | "Upcoming"
+  | "Cancelled"
+  | "Completed";
 
 export interface UpcomingRidePassenger {
   id: string;

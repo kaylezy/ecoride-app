@@ -1,6 +1,11 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useMemo } from "react";
 import {
+  useFocusEffect,
+  useLocalSearchParams,
+  useRouter,
+} from "expo-router";
+import { useCallback, useState } from "react";
+import {
+  ActivityIndicator,
   Alert,
   ScrollView,
   StyleSheet,
@@ -16,16 +21,49 @@ import { RideDetailsHeader } from "../components/ride-details-header";
 import { RideDetailsPassengersCard } from "../components/ride-details-passengers-card";
 import { RideDetailsRouteCard } from "../components/ride-details-route-card";
 import { RideDetailsTripInfo } from "../components/ride-details-trip-info";
-import { getUpcomingRides } from "../data/upcomingRides";
+import { activateDriverRide } from "../data/driverDashboardActivity";
+import {
+  getUpcomingRides,
+  loadCreatedUpcomingRides,
+} from "../data/upcomingRides";
 
 export default function RideDetailsScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string | string[] }>();
   const rideId = Array.isArray(id) ? id[0] : id;
-  const ride = useMemo(
-    () => getUpcomingRides().find((item) => item.id === rideId),
-    [rideId],
+  const [rides, setRides] = useState(getUpcomingRides);
+  const [loading, setLoading] = useState(true);
+
+  useFocusEffect(
+    useCallback(() => {
+      let isCurrent = true;
+
+      const loadRides = async () => {
+        setLoading(true);
+        try {
+          await loadCreatedUpcomingRides();
+          if (isCurrent) setRides([...getUpcomingRides()]);
+        } catch (error) {
+          console.error("[RideDetailsScreen] Failed to load rides:", error);
+          if (isCurrent) {
+            setRides([...getUpcomingRides()]);
+            Alert.alert(
+              "Rides unavailable",
+              "Ride details could not be loaded. Please try again.",
+            );
+          }
+        } finally {
+          if (isCurrent) setLoading(false);
+        }
+      };
+
+      loadRides();
+      return () => {
+        isCurrent = false;
+      };
+    }, []),
   );
+  const ride = rides.find((item) => item.id === rideId);
 
   if (!ride) {
     return (
@@ -34,19 +72,26 @@ export default function RideDetailsScreen() {
           onBack={() => router.back()}
           onNotifications={() => router.push("/notifications")}
         />
-        <View style={styles.notFound}>
-          <Text style={styles.notFoundTitle}>Ride details unavailable</Text>
-          <Text style={styles.notFoundMessage}>
-            This ride could not be found. Return to upcoming rides and try again.
-          </Text>
-          <TouchableOpacity
-            style={styles.backToRidesButton}
-            onPress={() => router.back()}
-            accessibilityRole="button"
-          >
-            <Text style={styles.backToRidesText}>Back to rides</Text>
-          </TouchableOpacity>
-        </View>
+        {loading ? (
+          <View style={styles.loading}>
+            <ActivityIndicator size="small" color="#34A853" />
+          </View>
+        ) : (
+          <View style={styles.notFound}>
+            <Text style={styles.notFoundTitle}>Ride details unavailable</Text>
+            <Text style={styles.notFoundMessage}>
+              This ride could not be found. Return to upcoming rides and try
+              again.
+            </Text>
+            <TouchableOpacity
+              style={styles.backToRidesButton}
+              onPress={() => router.back()}
+              accessibilityRole="button"
+            >
+              <Text style={styles.backToRidesText}>Back to rides</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </SafeAreaView>
     );
   }
@@ -56,8 +101,22 @@ export default function RideDetailsScreen() {
     farePerSeat * ride.seats
   ).toLocaleString("en-NG")}`;
 
-  const handleStartRide = () => {
-    Alert.alert("Start ride", "Ride start is not available yet.");
+  const handleStartRide = async () => {
+    if (ride.status === "Cancelled" || ride.status === "Completed") {
+      Alert.alert("Ride unavailable", "This ride can no longer be started.");
+      return;
+    }
+
+    try {
+      await activateDriverRide(ride.id);
+      router.push({
+        pathname: "/ride-in-progress",
+        params: { rideId: ride.id },
+      });
+    } catch (error) {
+      console.error("[RideDetailsScreen] Failed to start ride:", error);
+      Alert.alert("Unable to start ride", "Please try again.");
+    }
   };
 
   const handleCancelRide = () => {
@@ -110,6 +169,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 28,
   },
+  loading: { flex: 1, alignItems: "center", justifyContent: "center" },
   notFoundTitle: {
     fontFamily: "bold",
     fontSize: 17,

@@ -4,6 +4,7 @@ export interface DriverRegisterPayload {
   email: string;
   phoneNumber: string;
   password: string;
+  confirmPassword: string;
   role: "DRIVER";
 }
 
@@ -18,7 +19,7 @@ export interface DriverRegisterResponse {
 }
 
 export interface DriverLoginPayload {
-  driverId: string;
+  identifier: string;
   password: string;
 }
 

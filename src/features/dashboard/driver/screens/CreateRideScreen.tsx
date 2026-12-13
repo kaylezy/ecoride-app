@@ -1,4 +1,3 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import CustomButton from "@/components/button";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -7,6 +6,7 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -24,45 +24,43 @@ import { CreateRideRouteCard } from "../components/create-ride-route-card";
 import { CreateRideSeatsStepper } from "../components/create-ride-seats-stepper";
 import { CreateRideSelectionSheet } from "../components/create-ride-selection-sheet";
 import { CreateRideTypeToggle } from "../components/create-ride-type-toggle";
+import { addUpcomingRide } from "../data/upcomingRides";
+import { saveDriverDashboardActivity } from "../data/driverDashboardActivity";
 import {
   CreateRideFormData,
   DEFAULT_CREATE_RIDE_FORM,
+  formatDepartureDate,
+  getLocalDateValue,
   REPEAT_DAY_OPTIONS,
   RepeatDay,
 } from "../types/createRideTypes";
 
-type SheetType = "from" | "to" | "date" | "time" | "repeat" | null;
+type SheetType = "time" | "repeat" | null;
 type CreateRideStatus = "idle" | "loading" | "success";
 
-const LOCATION_OPTIONS = [
-  { label: "Lekki Phase 1, Lagos", value: "Lekki Phase 1, Lagos" },
-  { label: "Victoria Island, Lagos", value: "Victoria Island, Lagos" },
-  { label: "Ikeja, Lagos", value: "Ikeja, Lagos" },
-  { label: "Yaba, Lagos", value: "Yaba, Lagos" },
-  { label: "Ajah, Lagos", value: "Ajah, Lagos" },
-  { label: "Ojodu Berger, Lagos", value: "Ojodu Berger, Lagos" },
-];
+const TIME_OPTIONS = Array.from({ length: 48 }, (_, index) => {
+  const hour = String(Math.floor(index / 2)).padStart(2, "0");
+  const minute = index % 2 === 0 ? "00" : "30";
+  const value = `${hour}:${minute}`;
+  return { label: value, value };
+});
 
-const DATE_OPTIONS = [
-  { label: "Today, May 20", value: "Today, May 20" },
-  { label: "Tomorrow, May 21", value: "Tomorrow, May 21" },
-  { label: "Thursday, May 22", value: "Thursday, May 22" },
-  { label: "Friday, May 23", value: "Friday, May 23" },
-];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-const TIME_OPTIONS = [
-  { label: "07:00 AM", value: "07:00 AM" },
-  { label: "07:30 AM", value: "07:30 AM" },
-  { label: "08:00 AM", value: "08:00 AM" },
-  { label: "09:00 AM", value: "09:00 AM" },
-  { label: "10:30 AM", value: "10:30 AM" },
-  { label: "05:00 PM", value: "05:00 PM" },
-];
+function getDateFromValue(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
 
 export default function CreateRideScreen() {
   const router = useRouter();
   const [form, setForm] = useState<CreateRideFormData>(DEFAULT_CREATE_RIDE_FORM);
   const [activeSheet, setActiveSheet] = useState<SheetType>(null);
+  const [isCalendarVisible, setCalendarVisible] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const date = getDateFromValue(DEFAULT_CREATE_RIDE_FORM.dateValue);
+    return new Date(date.getFullYear(), date.getMonth(), 1);
+  });
   const [submitting, setSubmitting] = useState(false);
   const [rideStatus, setRideStatus] = useState<CreateRideStatus>("idle");
   const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -75,6 +73,7 @@ export default function CreateRideScreen() {
     setRideStatus("idle");
     setSubmitting(false);
     setActiveSheet(null);
+    setCalendarVisible(false);
     setForm(DEFAULT_CREATE_RIDE_FORM);
   }, []);
 
@@ -100,30 +99,9 @@ export default function CreateRideScreen() {
 
   const sheetConfig = useMemo(() => {
     switch (activeSheet) {
-      case "from":
-        return {
-          title: "Select pickup",
-          options: LOCATION_OPTIONS,
-          selectedValue: form.from,
-          multiSelect: false,
-        };
-      case "to":
-        return {
-          title: "Select destination",
-          options: LOCATION_OPTIONS,
-          selectedValue: form.to,
-          multiSelect: false,
-        };
-      case "date":
-        return {
-          title: "Select date",
-          options: DATE_OPTIONS,
-          selectedValue: form.dateLabel,
-          multiSelect: false,
-        };
       case "time":
         return {
-          title: "Select time",
+          title: "Select departure time",
           options: TIME_OPTIONS,
           selectedValue: form.timeLabel,
           multiSelect: false,
@@ -141,26 +119,11 @@ export default function CreateRideScreen() {
       default:
         return null;
     }
-  }, [activeSheet, form.from, form.to, form.dateLabel, form.timeLabel]);
+  }, [activeSheet, form.timeLabel]);
 
   const handleSheetSelect = (value: string) => {
     if (!activeSheet) return;
 
-    if (activeSheet === "from") {
-      updateForm("from", value);
-      setActiveSheet(null);
-      return;
-    }
-    if (activeSheet === "to") {
-      updateForm("to", value);
-      setActiveSheet(null);
-      return;
-    }
-    if (activeSheet === "date") {
-      updateForm("dateLabel", value);
-      setActiveSheet(null);
-      return;
-    }
     if (activeSheet === "time") {
       updateForm("timeLabel", value);
       setActiveSheet(null);
@@ -179,11 +142,13 @@ export default function CreateRideScreen() {
   };
 
   const handleCreateRide = async () => {
-    if (!form.from || !form.to) {
-      Alert.alert("Missing route", "Please select both From and To locations.");
+    const pickup = form.from.trim();
+    const destination = form.to.trim();
+    if (!pickup || !destination) {
+      Alert.alert("Missing route", "Please enter both pickup and destination.");
       return;
     }
-    if (form.from === form.to) {
+    if (pickup.toLocaleLowerCase() === destination.toLocaleLowerCase()) {
       Alert.alert("Invalid route", "Pickup and destination cannot be the same.");
       return;
     }
@@ -195,15 +160,74 @@ export default function CreateRideScreen() {
     setSubmitting(true);
     setRideStatus("loading");
     try {
-      await AsyncStorage.setItem(
-        "driverDashboardActivity",
-        JSON.stringify({
-          active: true,
-          earnings: 124000,
-          totalRides: 10,
-          completedRides: 5,
-        }),
-      );
+      const getLocationParts = (location: string) => {
+        const separatorIndex = location.lastIndexOf(",");
+        if (separatorIndex < 0) {
+          return { area: location, city: "" };
+        }
+        return {
+          area: location.slice(0, separatorIndex).trim(),
+          city: location.slice(separatorIndex + 1).trim(),
+        };
+      };
+      const getDateFilterTags = () => {
+        const selectedDate = getDateFromValue(form.dateValue);
+        const today = new Date();
+        const startOfToday = new Date(
+          today.getFullYear(),
+          today.getMonth(),
+          today.getDate(),
+        );
+        const daysFromToday = Math.round(
+          (Date.UTC(
+            selectedDate.getFullYear(),
+            selectedDate.getMonth(),
+            selectedDate.getDate(),
+          ) -
+            Date.UTC(
+              startOfToday.getFullYear(),
+              startOfToday.getMonth(),
+              startOfToday.getDate(),
+            )) /
+            86_400_000,
+        );
+
+        if (daysFromToday === 0) return ["all", "today"] as const;
+        if (daysFromToday === 1) return ["all", "tomorrow"] as const;
+        return ["all", "next_week"] as const;
+      };
+      const pickupLocation = getLocationParts(pickup);
+      const destinationLocation = getLocationParts(destination);
+      const fare = Number(form.farePerSeat.replace(/[^\d.]/g, ""));
+      const createdRide = {
+        id: `created-${Date.now()}`,
+        fromArea: pickupLocation.area,
+        fromCity: pickupLocation.city,
+        toArea: destinationLocation.area,
+        toCity: destinationLocation.city,
+        expiredTime: "—",
+        status: "Upcoming" as const,
+        seats: form.seats,
+        repeatRide: !form.isOneWay,
+        estTime: "—",
+        fareFee: `₦ ${fare.toLocaleString("en-NG")}`,
+        filterTags: [...getDateFilterTags()],
+        departureDate: form.dateLabel,
+        departureTime: form.timeLabel,
+        distance: "—",
+        passengersBooked: 0,
+        availableSeats: form.seats,
+        passengers: [],
+      };
+
+      await addUpcomingRide(createdRide);
+      await saveDriverDashboardActivity({
+        active: true,
+        earnings: 124000,
+        totalRides: 10,
+        completedRides: 5,
+        activeRideId: createdRide.id,
+      });
       successTimerRef.current = setTimeout(() => {
         setRideStatus("success");
         successTimerRef.current = null;
@@ -216,6 +240,45 @@ export default function CreateRideScreen() {
       setSubmitting(false);
     }
   };
+
+  const openCalendar = () => {
+    const selectedDate = getDateFromValue(form.dateValue);
+    setCalendarMonth(
+      new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1),
+    );
+    setCalendarVisible(true);
+  };
+
+  const selectDate = (day: number) => {
+    const selectedDate = new Date(
+      calendarMonth.getFullYear(),
+      calendarMonth.getMonth(),
+      day,
+    );
+    updateForm("dateValue", getLocalDateValue(selectedDate));
+    updateForm("dateLabel", formatDepartureDate(selectedDate));
+    setCalendarVisible(false);
+  };
+
+  const calendarCells = useMemo(() => {
+    const firstWeekday = new Date(
+      calendarMonth.getFullYear(),
+      calendarMonth.getMonth(),
+      1,
+    ).getDay();
+    const daysInMonth = new Date(
+      calendarMonth.getFullYear(),
+      calendarMonth.getMonth() + 1,
+      0,
+    ).getDate();
+    return [
+      ...Array.from({ length: firstWeekday }, () => null),
+      ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
+    ];
+  }, [calendarMonth]);
+
+  const todayValue = getLocalDateValue(new Date());
+  const selectedDateValue = form.dateValue;
 
   if (rideStatus === "loading") {
     return (
@@ -300,14 +363,14 @@ export default function CreateRideScreen() {
             <CreateRideRouteCard
               from={form.from}
               to={form.to}
-              onPressFrom={() => setActiveSheet("from")}
-              onPressTo={() => setActiveSheet("to")}
+              onChangeFrom={(value) => updateForm("from", value)}
+              onChangeTo={(value) => updateForm("to", value)}
             />
 
             <CreateRideDepartureCard
               dateLabel={form.dateLabel}
               timeLabel={form.timeLabel}
-              onPressDate={() => setActiveSheet("date")}
+              onPressDate={openCalendar}
               onPressTime={() => setActiveSheet("time")}
             />
 
@@ -360,6 +423,120 @@ export default function CreateRideScreen() {
           onSelect={handleSheetSelect}
         />
       ) : null}
+      <Modal
+        visible={isCalendarVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCalendarVisible(false)}
+      >
+        <View style={styles.calendarOverlay}>
+          <View style={styles.calendarCard}>
+            <View style={styles.calendarHeader}>
+              <Text style={styles.calendarTitle}>Select departure date</Text>
+              <TouchableOpacity
+                onPress={() => setCalendarVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close calendar"
+              >
+                <Ionicons name="close" size={22} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.monthHeader}>
+              <TouchableOpacity
+                onPress={() =>
+                  setCalendarMonth(
+                    (month) =>
+                      new Date(month.getFullYear(), month.getMonth() - 1, 1),
+                  )
+                }
+                disabled={
+                  calendarMonth.getFullYear() === new Date().getFullYear() &&
+                  calendarMonth.getMonth() === new Date().getMonth()
+                }
+                accessibilityRole="button"
+                accessibilityLabel="Previous month"
+              >
+                <Ionicons name="chevron-back" size={20} color="#34A853" />
+              </TouchableOpacity>
+              <Text style={styles.monthTitle}>
+                {calendarMonth.toLocaleDateString("en-US", {
+                  month: "long",
+                  year: "numeric",
+                })}
+              </Text>
+              <TouchableOpacity
+                onPress={() =>
+                  setCalendarMonth(
+                    (month) =>
+                      new Date(month.getFullYear(), month.getMonth() + 1, 1),
+                  )
+                }
+                accessibilityRole="button"
+                accessibilityLabel="Next month"
+              >
+                <Ionicons name="chevron-forward" size={20} color="#34A853" />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.calendarGrid}>
+              {WEEKDAYS.map((day) => (
+                <Text key={day} style={styles.weekday}>
+                  {day}
+                </Text>
+              ))}
+              {calendarCells.map((day, index) => {
+                if (day === null) {
+                  return (
+                    <View
+                      key={`empty-${index}`}
+                      style={styles.calendarCell}
+                    />
+                  );
+                }
+                const dateValue = getLocalDateValue(
+                  new Date(
+                    calendarMonth.getFullYear(),
+                    calendarMonth.getMonth(),
+                    day,
+                  ),
+                );
+                const isPast = dateValue < todayValue;
+                const isSelected = dateValue === selectedDateValue;
+                return (
+                  <TouchableOpacity
+                    key={dateValue}
+                    style={[
+                      styles.calendarCell,
+                      isSelected && styles.selectedCalendarCell,
+                    ]}
+                    onPress={() => selectDate(day)}
+                    disabled={isPast}
+                    accessibilityRole="button"
+                    accessibilityState={{
+                      selected: isSelected,
+                      disabled: isPast,
+                    }}
+                    accessibilityLabel={new Date(
+                      calendarMonth.getFullYear(),
+                      calendarMonth.getMonth(),
+                      day,
+                    ).toLocaleDateString()}
+                  >
+                    <Text
+                      style={[
+                        styles.calendarDay,
+                        isPast && styles.disabledCalendarDay,
+                        isSelected && styles.selectedCalendarDay,
+                      ]}
+                    >
+                      {day}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -458,6 +635,68 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: "#FFFFFF",
   },
+  calendarOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(17, 24, 39, 0.35)",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+  calendarCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    padding: 18,
+  },
+  calendarHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  calendarTitle: {
+    fontFamily: "semibold",
+    fontSize: 16,
+    color: "#111827",
+  },
+  monthHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 20,
+    marginBottom: 12,
+  },
+  monthTitle: {
+    fontFamily: "semibold",
+    fontSize: 14,
+    color: "#111827",
+  },
+  calendarGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+  },
+  weekday: {
+    width: "14.2857%",
+    textAlign: "center",
+    fontFamily: "medium",
+    fontSize: 11,
+    color: "#6B7280",
+    paddingVertical: 8,
+  },
+  calendarCell: {
+    width: "14.2857%",
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  selectedCalendarCell: {
+    backgroundColor: "#34A853",
+    borderRadius: 20,
+  },
+  calendarDay: {
+    fontFamily: "medium",
+    fontSize: 13,
+    color: "#111827",
+  },
+  disabledCalendarDay: { color: "#D1D5DB" },
+  selectedCalendarDay: { color: "#FFFFFF" },
   flex: {
     flex: 1,
   },

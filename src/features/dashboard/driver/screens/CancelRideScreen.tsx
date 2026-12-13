@@ -41,23 +41,28 @@ export default function CancelRideScreen() {
   );
   const [details, setDetails] = useState("");
 
-  const handleCancel = () => {
+  const handleCancel = async () => {
     if (!ride) {
       Alert.alert("Ride unavailable", "This ride could not be found.");
       return;
     }
 
-    const wasCancelled = cancelUpcomingRide(
-      ride.id,
-      reason,
-      details.trim(),
-    );
-    if (!wasCancelled) {
-      Alert.alert("Ride not cancelled", "Please return and try again.");
-      return;
-    }
+    try {
+      const wasCancelled = await cancelUpcomingRide(
+        ride.id,
+        reason,
+        details.trim(),
+      );
+      if (!wasCancelled) {
+        Alert.alert("Ride not cancelled", "Please return and try again.");
+        return;
+      }
 
-    router.dismissTo("/(driver-tabs)/ride");
+      router.dismissTo("/(driver-tabs)/ride");
+    } catch (error) {
+      console.error("[CancelRideScreen] Failed to cancel ride:", error);
+      Alert.alert("Ride not cancelled", "Please try again.");
+    }
   };
 
   if (!ride) {
@@ -138,7 +143,9 @@ export default function CancelRideScreen() {
               <View style={styles.locationInfo}>
                 <Text style={styles.routeLabel}>From</Text>
                 <Text style={styles.locationText}>
-                  {ride.fromArea}, {ride.fromCity}
+                  {ride.fromCity
+                    ? `${ride.fromArea}, ${ride.fromCity}`
+                    : ride.fromArea}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={19} color="#9CA3AF" />
@@ -152,7 +159,9 @@ export default function CancelRideScreen() {
               <View style={styles.locationInfo}>
                 <Text style={styles.routeLabel}>To</Text>
                 <Text style={styles.locationText}>
-                  {ride.toArea}, {ride.toCity}
+                  {ride.toCity
+                    ? `${ride.toArea}, ${ride.toCity}`
+                    : ride.toArea}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={19} color="#9CA3AF" />

@@ -1,25 +1,25 @@
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 
 interface CreateRideRouteCardProps {
   from: string;
   to: string;
-  onPressFrom?: () => void;
-  onPressTo?: () => void;
+  onChangeFrom: (value: string) => void;
+  onChangeTo: (value: string) => void;
 }
 
 export const CreateRideRouteCard: React.FC<CreateRideRouteCardProps> = ({
   from,
   to,
-  onPressFrom,
-  onPressTo,
+  onChangeFrom,
+  onChangeTo,
 }) => {
   return (
     <View style={styles.section}>
       <Text style={styles.sectionLabel}>Route</Text>
       <View style={styles.card}>
-        <TouchableOpacity style={styles.row} onPress={onPressFrom}>
+        <View style={styles.row}>
           <View style={styles.left}>
             <View style={styles.indicatorColumn}>
               <View style={styles.fromDot} />
@@ -31,30 +31,40 @@ export const CreateRideRouteCard: React.FC<CreateRideRouteCardProps> = ({
             </View>
             <View style={styles.textBlock}>
               <Text style={styles.fieldLabel}>From</Text>
-              <Text style={styles.fieldValue} numberOfLines={1}>
-                {from}
-              </Text>
+              <TextInput
+                style={styles.fieldInput}
+                value={from}
+                onChangeText={onChangeFrom}
+                placeholder="Enter pickup location"
+                placeholderTextColor="#9CA3AF"
+                returnKeyType="next"
+                accessibilityLabel="Pickup location"
+              />
             </View>
           </View>
-          <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
-        </TouchableOpacity>
+        </View>
 
         <View style={styles.divider} />
 
-        <TouchableOpacity style={styles.row} onPress={onPressTo}>
+        <View style={styles.row}>
           <View style={styles.left}>
             <View style={styles.indicatorColumn}>
               <Ionicons name="location" size={16} color="#EA4335" />
             </View>
             <View style={styles.textBlock}>
               <Text style={styles.fieldLabel}>To</Text>
-              <Text style={styles.fieldValue} numberOfLines={1}>
-                {to}
-              </Text>
+              <TextInput
+                style={styles.fieldInput}
+                value={to}
+                onChangeText={onChangeTo}
+                placeholder="Enter destination"
+                placeholderTextColor="#9CA3AF"
+                returnKeyType="done"
+                accessibilityLabel="Destination"
+              />
             </View>
           </View>
-          <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
-        </TouchableOpacity>
+        </View>
       </View>
     </View>
   );
@@ -121,10 +131,12 @@ const styles = StyleSheet.create({
     color: "#6B7280",
     marginBottom: 2,
   },
-  fieldValue: {
+  fieldInput: {
     fontFamily: "semibold",
     fontSize: 15,
     color: "#111827",
+    padding: 0,
+    minHeight: 22,
   },
   divider: {
     height: 1,

@@ -27,7 +27,7 @@ const MENU_ITEMS: DriverProfileMenuItem[] = [
   },
   { id: "payment-methods", title: "Payment Methods", icon: "business-outline" },
   { id: "vehicle-details", title: "Vehicle Details", icon: "car-outline" },
-  { id: "document", title: "Document", icon: "document-text-outline" },
+  { id: "vehicle-document", title: "Vehicle Document", icon: "document-text-outline" },
   { id: "ride-history", title: "Ride History", icon: "car-outline" },
   { id: "saved-locations", title: "Saved Locations", icon: "location-outline" },
   { id: "refer-earn", title: "Refer & Earn", icon: "gift-outline" },
@@ -81,11 +81,6 @@ export default function DriverProfileScreen() {
     Alert.alert(feature, "This feature will be available soon.");
   };
 
-  const handleLogout = async () => {
-    await AsyncStorage.multiRemove(["userToken", "userData"]);
-    router.replace("/login");
-  };
-
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <View style={styles.container}>
@@ -111,14 +106,19 @@ export default function DriverProfileScreen() {
           <DriverProfileMenu
             items={MENU_ITEMS}
             onPressItem={(itemId) => {
+              if (itemId === "vehicle-details") {
+                router.push("/vehicle-information");
+                return;
+              }
+              if (itemId === "vehicle-document") {
+                router.push("/vehicle-documents");
+                return;
+              }
               const item = MENU_ITEMS.find((menu) => menu.id === itemId);
               notifySoon(item?.title ?? "Feature");
             }}
           />
 
-          {/* <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-            <Text style={styles.logoutText}>Log out</Text>
-          </TouchableOpacity> */}
         </ScrollView>
       </View>
     </SafeAreaView>

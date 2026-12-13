@@ -287,13 +287,13 @@ const roles: Role[] = [
     image: require("../../../assets/images/bg-car-image.png"),
     route: "/driver-role",
   },
-  {
-    id: "corporate",
-    title: "Corporate",
-    subtitle: "Manage company commuting",
-    image: require("../../../assets/images/corporate.png"),
-    route: "/corporate",
-  },
+  // {
+  //   id: "corporate",
+  //   title: "Corporate",
+  //   subtitle: "Manage company commuting",
+  //   image: require("../../../assets/images/corporate.png"),
+  //   route: "/corporate",
+  // },
 ];
 
 export default function ChooseRole() {
